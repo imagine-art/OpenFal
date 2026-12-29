@@ -1,4 +1,5 @@
 import { compile } from './vendor/webvtt.js'
+import { linesFor } from '../tools/caption-lines.js'
 
 // The Wizper schema accepts a segment limit of 10 to 29 seconds.
 export function transcriptInput(audio_url, language, translate) {
@@ -60,12 +61,7 @@ export async function burnCaptions({ file, speech, cues, signal, progress }) {
         if (!words) return
         const size = Math.min(width / 17, height / 15)
         ctx.font = 'bold ' + size + 'px sans-serif'
-        const lines = ['']
-        for (const word of words.split(' ')) {
-          const line = (lines.at(-1) + ' ' + word).trim()
-          if (lines.at(-1) && ctx.measureText(line).width > width * 0.88) lines.push(word)
-          else lines[lines.length - 1] = line
-        }
+        const lines = linesFor(words, ctx, width * 0.88)
         if (lines.length > 10) throw Error('Shorten long captions before burning them into a video.')
         const top = height * 0.92 - lines.length * size * 1.15
         ctx.fillStyle = '#000b'

@@ -279,6 +279,37 @@ test('timed captions keep real selection timing through save, reopen, subtitle e
   expect(meta[2]).toBeLessThan(3)
 })
 
+test('burned captions without spaces wrap inside the picture instead of being squeezed', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.drawn = []
+    const { fillText } = CanvasRenderingContext2D.prototype
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+      window.drawn.push({ text, width: this.measureText(text).width, picture: this.canvas.width })
+      return fillText.call(this, text, ...rest)
+    }
+  })
+  await page.goto('/#audio')
+  const root = page.locator('.mf')
+  await root.getByLabel('End (s)').fill('0.5')
+  await root.getByLabel('End (s)').press('Tab')
+  await root.locator('.mf-captions summary').click()
+  await root.locator('[data-add]').click()
+  for (const text of [
+    '清晨的湖面上薄雾缓缓升起，第一缕阳光照亮了远处的群山，小船静静地停在岸边。',
+    'See https://example.com/' + 'a'.repeat(50) + ' for more',
+  ]) {
+    await root.getByLabel('Caption 1').fill(text)
+    await root.getByLabel('Caption 1').press('Tab')
+    await page.evaluate(() => { window.drawn = [] })
+    await save(page, '.mf [data-movie]')
+    const drawn = await page.evaluate(() => window.drawn.filter(({ picture }) => picture === 1280))
+    const lines = [...new Set(drawn.map((line) => line.text))]
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.join('').replaceAll(' ', '')).toBe(text.replaceAll(' ', ''))
+    for (const { width, picture } of drawn) expect(width).toBeLessThanOrEqual(picture * 0.88)
+  }
+})
+
 test('3D projects restore the measured view, export the texture and make model requirements clear', async ({ page }) => {
   await page.goto('/#mesh')
   const root = page.locator('.mf')
