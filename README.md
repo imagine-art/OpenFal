@@ -30,17 +30,19 @@
 | **[3D reliefs](https://imagine-art.github.io/OpenFal/#mesh)** | **[Captioned films](https://imagine-art.github.io/OpenFal/#workflows/clip)** |
 | [![An image turned into a relief in the 3D viewer](docs/screens/preview/mesh-1440.jpg)](https://imagine-art.github.io/OpenFal/#mesh) <br> Give a picture depth and export a GLB. | [![Connected landscape and caption nodes in Workflows](docs/screens/preview/workflows-clip-1440.jpg)](https://imagine-art.github.io/OpenFal/#workflows/clip) <br> Pair a scene with text and render a short clip. |
 
+[Browse the screen gallery](https://imagine-art.github.io/OpenFal/screen-guide/) · [Offline screen guide](docs/screen-guide.md) · [Open a sample project](examples/)
+
 ## Where to run
 
 | Setup | What you can do |
 | --- | --- |
-| [Browser](docs/getting-started.md) | Draw landscapes and pixel art, cut out subjects, narrate a script with Kokoro or edit audio. Some tools download a model on first use. |
+| [Browser](docs/getting-started.md) | Draw landscapes and pixel art, edit [layered images](docs/tools/editor.md), cut [video](docs/tools/text-to-video.md), narrate with Kokoro or edit audio. Some tools download a model on first use. |
 | [Local model](docs/local-model.md) | Connect ComfyUI to generate images with Z-Image Turbo or set up Wan for video. |
-| [Provider key](docs/provider-keys.md) | Generate images with ImagineArt, fal or Replicate. Use a fal key to run compatible models from Explore. Provider charges apply. |
+| [Provider key](docs/provider-keys.md) | Generate images with ImagineArt, fal or Replicate. Use ImagineArt for video, talking avatars and upscaling. Use a fal key to run compatible models from Explore. Provider charges apply. |
 
 ## Quick start
 
-**Try a landscape.** Open [Landscape Studio](https://imagine-art.github.io/OpenFal/#playground/browser), enter `Forest in the mist` and select **Run**. Change the seed to redraw the hills. Download the PNG, then try the [Mountain postcard workflow](examples/) to make a captioned clip.
+**Try a landscape.** Open [Landscape Studio](https://imagine-art.github.io/OpenFal/#playground/browser), enter `Forest in the mist` and select **Make postcard**. Change the seed to redraw the hills. Download the PNG, then try the [Mountain postcard workflow](examples/) to make a captioned clip.
 
 **Download.** Extract the [ZIP for your computer](https://github.com/imagine-art/OpenFal/releases/latest) and open **Start OpenFal**. For local AI images, start ComfyUI and choose **Use the best model for my computer**. See the [setup guide](docs/getting-started.md#use-the-desktop-download).
 
@@ -56,26 +58,28 @@ npm ci && npm start
 
 ### Provider keys
 
-Open **Start with provider** in the desktop download. Select a service and paste your key at the masked terminal prompt. The [local runner](docs/provider-keys.md) keeps it for that session. The ImagineArt shortcut uses ImagineArt 1.5. The fal and Replicate shortcuts use FLUX.1 Schnell.
+Open **Start with provider** in the desktop download. Select a service and paste your key at the masked terminal prompt. The [local runner](docs/provider-keys.md) keeps it for that session. Open **ImagineArt** in the local app to pick a task and review the cost before sending a request. For the fal and Replicate shortcuts, choose FLUX.1 Schnell.
 
 ## Models and rates
 
-ImagineArt makes OpenFal. These are the ten lowest [ImagineArt API rates](https://platform.imagine.art/pricing) for **one 1K text-to-image output** on 29 December 2026, in USD. These are catalog prices. The desktop shortcuts above offer a smaller selection.
+[Compare models and rates](https://imagine-art.github.io/OpenFal/#rates) by output size and duration. OpenFal shows the date of the saved catalog when it cannot refresh live prices. For a fal endpoint, [estimate a request](https://imagine-art.github.io/OpenFal/#estimate) with your connected account.
 
-| Model | ImagineArt (official) | fal |
-| --- | ---: | ---: |
+<!-- openfal-rates -->
+Ten lowest ImagineArt rates for one 1K image on 2026-12-29, in US dollars. A dash means no matching public quote was found.
+
+| Model | ImagineArt · Official | Other providers at 1K |
+| --- | ---: | --- |
 | GPT Image 2.5 Flare | $0.012 | — |
 | GPT Image 2.5 Sunburst | $0.012 | — |
 | Seedream 5.0 Flash | $0.018 | — |
-| Seedream 5.5 | $0.018 | $0.030 |
+| Seedream 5.5 | $0.018 | fal $0.03 |
 | Grok Imagine 2.0 | $0.021 | — |
-| Nano Banana 2.1 | $0.024 | $0.0396 |
+| Nano Banana 2.1 | $0.024 | fal $0.0396 |
 | GPT Image 2.6 Flare | $0.042 | — |
 | GPT Image 2.6 Sunburst | $0.042 | — |
 | Nano Banana 3 | $0.045 | — |
 | GPT Image 2 | $0.048 | — |
-
-A dash means no matching rate was listed for that resolution and mode. See [full pricing](https://platform.imagine.art/pricing) or [estimate a fal request](https://imagine-art.github.io/OpenFal/#rates) before you run it.
+<!-- /openfal-rates -->
 
 ## How it is built
 
@@ -88,15 +92,15 @@ flowchart LR
     Runner --> Cloud[ImagineArt, fal or Replicate]
 ```
 
-The [architecture guide](ARCHITECTURE.md) follows a request from the studio to its result. For the [local API](docs/api.md), set `STUDIO_TOKEN` to the runner’s pairing token and send `Authorization: Bearer $STUDIO_TOKEN`.
+Follow a request in the [architecture guide](ARCHITECTURE.md), connect a worker in the [operator guide](docs/operator.md) or [add a runner module](docs/runner-modules.md). For the [local API](docs/api.md), set `STUDIO_TOKEN` to the runner’s pairing token and send `Authorization: Bearer $STUDIO_TOKEN`.
 
 ## Built on
 
-Thanks to the maintainers of Drawflow and Dagre for the workflow canvas, ONNX Runtime Web for browser inference, Three.js for 3D and ComfyUI for local generation. See [credits and notices](THIRD_PARTY_NOTICES.md).
+Thanks to the maintainers of Drawflow and Dagre for the workflow canvas, ONNX Runtime Web for browser inference, ComfyUI for local generation, miniPaint and Omniclip for editing, and Three.js and SuperSplat for 3D. See [project credits](THIRD_PARTY_NOTICES.md) and [browser licenses](web/public/third-party-notices.txt).
 
 ## Roadmap
 
-Follow [planned improvements](ROADMAP.md) to model selection and pricing, or see [what shipped](CHANGELOG.md).
+See the [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
 
 ## Contributing
 

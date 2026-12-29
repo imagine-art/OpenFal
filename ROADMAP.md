@@ -1,14 +1,13 @@
 # OpenFal roadmap
 
-The [manual](docs/README.md) describes what you can use today. The [changelog](CHANGELOG.md) lists released changes.
+## In the current source
 
-## Coming in the next version
-
-- **Model selection** — Browse ImagineArt models and see the inputs each model accepts. The [current shortcut](docs/provider-keys.md) uses ImagineArt 1.5 for text-to-image requests.
-- **Cost estimates** — See how resolution and duration change a quote before submitting a request. Compare providers using the same output unit, resolution and mode. The [current calculator](docs/tools/pricing.md) uses example prices and supports live fal estimates.
+- Use [Models and rates](docs/tools/pricing.md) to compare prices for matching resolutions and modes. Open a model and review the quote before sending a request through the [local launcher](docs/provider-keys.md).
+- Save [layered pictures](docs/tools/editor.md), [timeline edits](docs/tools/text-to-video.md) and [3D captures](docs/tools/mesh.md) to keep working after you close a tool.
+- Run queued jobs locally or [connect a trusted worker](docs/operator.md#workers-and-cloud-machines).
 
 ## Longer term
 
-The local queue runs on one computer. Distributing work across machines and running more types of hosted workflow steps are longer-term goals.
+Broader support for hosted workflow steps is a longer-term goal. [Suggest a feature or request a model](https://github.com/imagine-art/OpenFal/issues/new/choose) with the result you need and the steps you take today.
 
-[Suggest a feature or request a model](https://github.com/imagine-art/OpenFal/issues/new/choose). Include the result you want, the steps you take today and an example you can share publicly.
+See the [manual](docs/README.md) for setup and the [changelog](CHANGELOG.md) for released changes.
