@@ -1,4 +1,5 @@
 import { automatic, displayName, optionalDownloads, readyName } from './model-choice'
+import { loadRates, savedRates, usd } from './rates/catalog.js'
 import './chooser.css'
 
 const release = 'https://github.com/imagine-art/OpenFal/releases/latest'
@@ -51,6 +52,33 @@ export function setupChooser($, install) {
     manual = false,
     pending = false
   const providers = { imagineart: 'ImagineArt', fal: 'fal.ai', replicate: 'Replicate' }
+  const rateNames = { imagineart: 'ImagineArt', fal: 'fal', replicate: 'Replicate' }
+  // The lowest listed price of each service, read when the window first shows them.
+  let lowest
+  function readPrices() {
+    if (lowest || !$('#chooseProvider').open) return
+    show(savedRates)
+    loadRates().then(show)
+    function show({ models }) {
+      const today = new Date().toISOString().slice(0, 10)
+      lowest = {}
+      for (const [id, name] of Object.entries(rateNames)) {
+        lowest[id] = {}
+        // Compare like with like: creating pictures and creating video, without edits or upscaling.
+        for (const [kind, unit] of [['image', 'image'], ['video', 'second']])
+          for (const p of models.filter((m) => m.kind === kind).flatMap((m) => m.providers))
+            if (p.provider === name && p.unit === unit && !p.approximate && (!p.expires || p.expires >= today))
+              lowest[id][unit] = Math.min(lowest[id][unit] ?? Infinity, p.usd)
+      }
+      providerChoices()
+    }
+  }
+  const startingAt = (id) => {
+    const { image, second } = lowest?.[id] ?? {}
+    return [image && 'Images from ' + usd(image), second && 'Video from ' + usd(second) + ' / s'].filter(Boolean).join(' · ')
+  }
+  // ImagineArt first, then the others from the cheapest video price up.
+  const rank = (id) => id === 'imagineart' ? -1 : lowest?.[id]?.second ?? Infinity
   let usePreference = !location.hash,
     preferred
   function requestedService() {
@@ -59,17 +87,14 @@ export function setupChooser($, install) {
     return route === '#playground' && Object.hasOwn(providers, id) ? id : null
   }
   function providerChoices() {
+    readPrices()
     const current = requestedService()
     const selectedService = current || preferred
     const hasKey = (id) => status?.providers?.includes(id)
     const keys = Object.keys(providers).filter(hasKey)
     const needsSetup = !keys.length || (selectedService && !hasKey(selectedService))
     const choices = Object.entries(providers).sort(
-      ([a], [b]) =>
-        Number(b === selectedService) - Number(a === selectedService) ||
-        Number(b === 'imagineart') - Number(a === 'imagineart') ||
-        Number(b === preferred) - Number(a === preferred) ||
-        Number(hasKey(b) || false) - Number(hasKey(a) || false),
+      ([a], [b]) => rank(a) === rank(b) ? 0 : rank(a) - rank(b),
     )
     const guide = $('#providerGuide')
     guide.textContent = needsSetup
@@ -92,6 +117,9 @@ export function setupChooser($, install) {
         a.href = id === 'imagineart' ? '#imagineart' : '#playground/' + id
         const label = document.createElement('span')
         label.textContent = id === 'imagineart' ? title + ' · Official' : title
+        const price = document.createElement('small')
+        price.textContent = startingAt(id)
+        if (price.textContent) label.append(price)
         const action = document.createElement('small')
         const open = current === id ? 'Return to playground' : hasKey(id) ? 'Open' : 'Preview'
         action.textContent = (hasKey(id) ? 'Key added' : 'Key needed') + ' · ' + open + ' →'
@@ -101,6 +129,7 @@ export function setupChooser($, install) {
       }),
     )
   }
+  $('#chooseProvider').addEventListener('toggle', readPrices)
   const go = (name) => {
     $('#checkpoint').value = name
     $('#checkpoint').dispatchEvent(new Event('input', { bubbles: true }))

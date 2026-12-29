@@ -38,6 +38,14 @@ page.innerHTML=`
   </div>
   <section class="fal-band"><div>${[0,1].map(i=>['Photo editing','Image creation','Short films','Text to speech','Audio editing','3D scenes'].map(label=>'<span'+(i?' aria-hidden="true"':'')+'>'+label+'</span>').join('')).join('')}</div>
     <p>Start in this browser, install the desktop app or use a service with your own key.</p></section>
+  <section class="fal-inset fal-open">
+    <h2>Free and open source</h2>
+    <div>
+      <article><h3>Free to use</h3><p>The studio costs nothing. You only pay when you choose an online model, at the price that service lists.</p><a href="#rates">Compare rates</a></article>
+      <article><h3>Open code</h3><p>Read the code, change it or run your own copy. OpenFal is published under the Apache 2.0 license.</p><a href="${repo}" target="_blank" rel="noreferrer">View on GitHub ↗</a></article>
+      <article><h3>Built together</h3><p>Found a problem or have an idea? Tell us, or send the change yourself.</p><a href="${repo}/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">How to contribute ↗</a></article>
+    </div>
+  </section>
   <section class="fal-inset fal-products">
     <h2>How do you <br>want to start?</h2>
     <div class="fal-switch" role="group" aria-label="How to run"></div>

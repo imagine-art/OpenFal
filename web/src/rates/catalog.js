@@ -2,6 +2,7 @@ import { fetchCatalog, withRates } from '../../../runtime/imagineart-rates.mjs'
 import snapshot from '../../../rates/rates.json'
 export { quote, usd } from '../../../runtime/imagineart-rates.mjs'
 
+export const savedRates = snapshot
 const key = 'OpenFal:public-catalog:1'
 const comparisons = snapshot.models.flatMap(m => m.providers.filter(p => p.provider !== 'ImagineArt'))
 let pending, validUntil = 0

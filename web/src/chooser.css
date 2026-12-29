@@ -202,6 +202,11 @@ body > dialog [hidden] {
 #providerList small {
   font-size: 12px;
 }
+#providerList span small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+}
 #ownModels > a[href='#colab'] {
   font-size: 14px;
   display: flex;

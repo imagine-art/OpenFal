@@ -236,3 +236,9 @@ body.home main>footer{display:none}
 @media (min-width:1051px) {
   :is(.fal-directory,.catalog-footer) {padding-block:16px}
 }
+.fal-open{padding-top:72px;padding-bottom:24px}
+.fal-open>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:24px;margin-top:28px}
+.fal-open article{display:flex;flex-direction:column;align-items:flex-start;padding:22px;border:1px solid #ddd}
+.fal-open h3{font-size:17px;margin:0}
+.fal-open p{margin:10px 0 18px}
+.fal-open a{margin-top:auto;text-decoration:underline;text-underline-offset:3px}

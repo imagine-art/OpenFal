@@ -14,7 +14,7 @@ const rows = readFileSync(new URL('screen-guide.md', import.meta.url), 'utf8')
 const inventory = [...new Set([
   ...Array.from(rows.matchAll(/^\| `(#[^`]+|#)` \|/gm), (m) => m[1]),
   '#templates', '#runners', '#cluster', '#teams', '#platform', '#usage/fleet',
-  '#mesh/splats', '#playground/sprite', '#playground/browser/first', '#rates',
+  '#mesh/splats', '#estimate', '#playground/sprite', '#playground/browser/first', '#rates',
   '#imagineart', '#imagineart/image', '#imagineart/edit', '#imagineart/video',
   '#imagineart/avatar', '#imagineart/enhance', '#imagineart/upscale',
 ])]
@@ -78,7 +78,7 @@ const ready = {
   '#setup': '#modelChoices #automaticChoice[aria-pressed=true]',
   '#setup/manual': '#modelChoices #manualChoice[aria-pressed=true]',
   '#audio': '.mf [data-export]',
-  '#mesh': '.mf-board canvas',
+  '#mesh': '.mf-board canvas.show',
   '#mesh/splats': '.mf [data-example]',
   '#templates': '#public-pages h1',
   '#colab': '#colab form',

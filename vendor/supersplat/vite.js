@@ -82,7 +82,8 @@ const typeOnly = (() => {
   const values = names(/^\s*(?:export )?(?:default )?(?:abstract )?(?:async )?(?:class|const|let|function|enum)\s+(\w+)/gm)
   return new Set([...names(/^\s*(?:export )?(?:type|interface)\s+(\w+)/gm)].filter((name) => !values.has(name)))
 })()
-const markTypes = (code) => code.replace(/^((?:import|export)\s*\{)([^}]*)\}/gm, (all, start, list) =>
+// Only the editor's own files: a package may export a class under the same name.
+const markTypes = (code) => code.replace(/^((?:import|export)\s*\{)([^}]*)\}(?!\s*from\s*['"][^.])/gm, (all, start, list) =>
   start + list.replace(/(^|,)(\s*)(?!type\s)(\w+)/g, (item, comma, space, name) =>
     typeOnly.has(name) ? comma + space + 'type ' + name : item) + '}')
 
