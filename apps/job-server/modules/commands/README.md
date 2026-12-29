@@ -13,5 +13,7 @@ See [the example](example/commands.json).
 - `{out}` is a folder. Files the program writes directly into it become the job's results. If there are none, whatever it printed is returned as `text`.
 - An argument whose input was not given is left out, so write optional flags as one argument: `--seed={input.seed}`.
 - A value that starts with `-` is refused where it would begin an argument.
+- `timeoutSeconds` stops a program that runs too long, after an hour by default.
+- `"lane": "gpu"` gives slow programs their own queue. Programs with the same lane name run one at a time, separately from `OPENFAL_CONCURRENCY`, so a long render does not delay quick jobs. Use one lane for programs that share a GPU.
 
 Anyone who can reach the server can run these programs with their own inputs, so only configure programs you are comfortable exposing, and treat the inputs as untrusted inside them.

@@ -43,7 +43,18 @@ export interface Model {
   title: string;
   description?: string;
   inputs: Record<string, Field>;
+  /**
+   * For work done somewhere else, such as another machine or a hosted API. Models in the same
+   * lane share its slots, and none of the slots set by OPENFAL_CONCURRENCY.
+   */
+  lane?: Lane;
   run(input: Input, ctx: RunContext): Promise<Output>;
+}
+
+export interface Lane {
+  name: string;
+  /** Jobs from this lane that run at once. */
+  jobs: number;
 }
 
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';

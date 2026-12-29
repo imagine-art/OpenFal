@@ -7,6 +7,8 @@ interface Remote {
   name: string;
   base: string;
   key?: string;
+  /** Jobs sent to this server at once. */
+  jobs: number;
 }
 
 /** Parse OPENFAL_REMOTES, for example "gpu=http://127.0.0.1:4001". */
@@ -22,7 +24,10 @@ export function parseRemotes(env: Record<string, string | undefined>): Remote[] 
       if (split < 1 || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(name) || !/^https?:$/.test(URL.parse(base)?.protocol ?? '')) {
         throw new Error(`OPENFAL_REMOTES: "${entry}" is not name=http://host:port`);
       }
-      return { name, base, key: env[`OPENFAL_REMOTE_KEY_${name.toUpperCase().replaceAll('-', '_')}`] };
+      const suffix = name.toUpperCase().replaceAll('-', '_');
+      const jobs = Number(env[`OPENFAL_REMOTE_JOBS_${suffix}`] || 1);
+      if (!Number.isInteger(jobs) || jobs < 1) throw new Error(`OPENFAL_REMOTE_JOBS_${suffix} must be a whole number of 1 or more`);
+      return { name, base, key: env[`OPENFAL_REMOTE_KEY_${suffix}`], jobs };
     });
 }
 
@@ -106,6 +111,7 @@ export function remoteWorkers({ pollMs = 500, retryMs = 15_000 } = {}): Module {
         ...listed,
         id,
         title: `${listed.title} (on ${remote.name})`,
+        lane: { name: `remote:${remote.name}`, jobs: remote.jobs },
         run: (input, ctx) => runRemotely(remote, model, listed.id, input, ctx, pollMs),
       };
       app.addModel(model);

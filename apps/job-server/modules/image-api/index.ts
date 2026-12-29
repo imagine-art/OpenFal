@@ -32,6 +32,8 @@ const imageApi: Module = {
 
     app.addModel({
       id: 'image-api',
+      // Waiting for the provider uses nothing here. One request at a time, as each can cost money.
+      lane: { name: 'image-api', jobs: 1 },
       title: `Generate an image (${model})`,
       description: `Sends your prompt to ${new URL(base).host}. The provider may charge for each image.`,
       inputs: {

@@ -11,6 +11,7 @@ interface Definition {
   inputs?: Record<string, Field>;
   command: string[];
   timeoutSeconds?: number;
+  lane?: string;
 }
 
 const PLACEHOLDER = /\{(out|input\.([A-Za-z0-9_]+))\}/g;
@@ -27,6 +28,7 @@ export function parseConfig(text: string): Definition[] {
     if (typeof model.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(model.id)) fail('"id" must be lower-case letters, digits, dots, dashes or underscores');
     if (!Array.isArray(model.command) || !model.command.length || !model.command.every((part) => typeof part === 'string')) fail('"command" must be a list of strings');
     if (model.command[0]!.includes('{')) fail('the program name cannot contain a placeholder');
+    if (model.lane !== undefined && (typeof model.lane !== 'string' || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(model.lane))) fail('"lane" must be lower-case letters, digits or dashes');
     for (const [name, field] of Object.entries(model.inputs ?? {})) {
       if (!/^[A-Za-z0-9_]+$/.test(name)) fail(`input name "${name}" may only use letters, digits and underscores`);
       if (!FIELD_TYPES.includes(field?.type)) fail(`input "${name}" needs a type: ${FIELD_TYPES.join(', ')}`);
@@ -88,6 +90,7 @@ function toModel(definition: Definition, cwd: string): Model {
     title: definition.title ?? definition.id,
     description: definition.description,
     inputs: definition.inputs ?? {},
+    lane: definition.lane ? { name: `command:${definition.lane}`, jobs: 1 } : undefined,
     async run(input, ctx) {
       const outDir = join(ctx.workDir, 'out');
       mkdirSync(outDir);

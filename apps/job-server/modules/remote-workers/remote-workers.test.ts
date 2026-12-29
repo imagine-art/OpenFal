@@ -73,7 +73,24 @@ test('starts without an unreachable server and adds its models later', async (t)
   await until(() => app.models.has('gpu.copy'));
 });
 
+test('a job on another server does not delay local jobs', async (t) => {
+  const gpu = await testApp(t, { modules: [machine().module] });
+  const local: Module = { id: 'local', models: [{ id: 'quick', title: 'Quick', inputs: {}, run: async () => ({}) }] };
+  const env = { OPENFAL_REMOTES: `gpu=${gpu.url}`, OPENFAL_REMOTE_KEY_GPU: KEY };
+  const app = await testApp(t, { modules: [local, remoteWorkers({ pollMs: 10 })], env });
+
+  const slow = app.jobs.submit('gpu.wait', {}).job;
+  assert.equal((await runModel(app, 'quick', {})).status, 'succeeded');
+  assert.equal(app.jobs.get(slow.id)!.status, 'running');
+  app.jobs.cancel(slow.id);
+});
+
 test('rejects a bad remote list', () => {
+  const remote = { OPENFAL_REMOTES: 'a=http://host' };
+  assert.equal(parseRemotes(remote)[0]!.jobs, 1);
+  assert.equal(parseRemotes({ ...remote, OPENFAL_REMOTE_JOBS_A: '3' })[0]!.jobs, 3);
+  assert.throws(() => parseRemotes({ ...remote, OPENFAL_REMOTE_JOBS_A: '0' }), /OPENFAL_REMOTE_JOBS_A/);
+
   assert.throws(() => parseRemotes({ OPENFAL_REMOTES: 'http://host' }), /name=http/);
   assert.throws(() => parseRemotes({ OPENFAL_REMOTES: 'a=ftp://host' }), /name=http/);
   assert.deepEqual(parseRemotes({}), []);

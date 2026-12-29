@@ -38,7 +38,9 @@ curl -s http://127.0.0.1:4000/v1/jobs
 | [Webhooks](modules/webhooks/README.md) | Call your app when a job finishes. |
 | [Access keys](modules/access-keys/README.md) | Ask for a key on every request. |
 
-The server listens on this computer only. Set up access keys before you change `OPENFAL_HOST`. Other settings are `OPENFAL_PORT`, `OPENFAL_DATA_DIR` and `OPENFAL_CONCURRENCY` (jobs run at once, 1 by default).
+The server listens on this computer only. Set up access keys before you change `OPENFAL_HOST`. Other settings are `OPENFAL_PORT`, `OPENFAL_DATA_DIR` and `OPENFAL_CONCURRENCY` (local jobs run at once, 1 by default).
+
+Work done elsewhere waits in its own lane: each [other machine](modules/remote-workers/README.md) and the [image API](modules/image-api/README.md) run one job at a time without taking a local slot.
 
 ## Add a module
 
