@@ -6,7 +6,7 @@ function editor(saved) {
   const scope = new EventTarget(), controls = new AbortController()
   const undo = { click() { this.onclick() } }, redo = { click() { this.onclick() } }
   const toolbar = {
-    querySelector: (name) => name === '[data-undo]' ? undo : redo,
+    querySelector: (name) => name.includes('[data-undo]') ? undo : redo,
     closest: () => undefined,
     getClientRects: () => [{}],
   }

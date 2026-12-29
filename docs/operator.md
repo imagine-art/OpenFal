@@ -28,6 +28,7 @@ curl http://127.0.0.1:8789/control \
 | [#editor](asset-editor/README.md) | Combine images, crop, add text and masks, save a linked project or download a PNG, PSD or JSON file | Browser |
 | [#training](screens/ops-training.jpg) | Caption pictures, export a dataset, train a style and reuse the saved weights | [AI Toolkit](../runtime/control/training/vendor/ai-toolkit/UPSTREAM.md) on a paired Linux NVIDIA machine, mflux on Apple Silicon, or confirmed paid FLUX training with your fal key |
 | #serverless | Inspect worker health and jobs, drain or resume machines, submit requests | Runner |
+| #runners | Follow machine events and logs, filter them and copy a link to one event | Runner, fal account for hosted machines |
 | [#deployments](screens/ops-deployments.jpg) | Test revisions, activate or roll back, pause and resume | Runner and selected workers |
 | #local | Watch live requests, cancel waiting jobs, retry and save outputs to Assets | Runner |
 | #compute | Check local models, inspect fal machines and metrics, manage Lambda rentals | Runner, separate provider credentials |
