@@ -30,6 +30,9 @@ export function exec(command: string, args: string[], options: ExecOptions = {})
     const abort = () => stop('Cancelled');
     options.signal?.addEventListener('abort', abort, { once: true });
     const timer = options.timeoutMs ? setTimeout(() => stop(`Timed out after ${options.timeoutMs! / 1000}s`), options.timeoutMs) : undefined;
+    // Decode as one stream: a character can be split between two chunks.
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk) => (stdout = (stdout + chunk).slice(-1_000_000)));
     child.stderr.on('data', (chunk) => (stderr = (stderr + chunk).slice(-4000)));
     const done = () => {
