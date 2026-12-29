@@ -247,6 +247,11 @@ body.operator main.wrap {
 #console .oc-form {
   margin: 18px 0;
 }
+/* Chart.js resizes its canvas after layout. Keep the old width from
+   stretching the page when a window narrows or a phone rotates. */
+.oc-chart {
+  overflow: hidden;
+}
 .oc-table {
   overflow: auto;
   padding: 0;
