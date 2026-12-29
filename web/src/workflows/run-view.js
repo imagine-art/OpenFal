@@ -1,4 +1,6 @@
 import { kinds } from './graph.js'
+import { createRunReport } from './run-report.js'
+import { download } from '../console/store.js'
 
 // A single view of actual scheduler events in graph mode and on touch screens.
 export function createRunView({ root, element, inSteps, focus }) {
@@ -6,6 +8,13 @@ export function createRunView({ root, element, inSteps, focus }) {
   const meter = root.querySelector('.wf-meter')
   const progress = meter.querySelector('progress')
   const label = meter.querySelector('b')
+  const reportButton = root.querySelector('[data-run-report]')
+  const runReport = createRunReport()
+  reportButton.onclick = () => {
+    const result = runReport.snapshot()
+    if (result && !reportButton.hidden)
+      download(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }), 'openfal-run-report.json')
+  }
   const events = new Map()
   const settled = new Set()
   let active
@@ -15,6 +24,7 @@ export function createRunView({ root, element, inSteps, focus }) {
     active = undefined
     trace.replaceChildren()
     meter.hidden = true
+    reportButton.hidden = true
     for (const el of root.querySelectorAll('[data-phase]')) delete el.dataset.phase
   }
   function show(id) {
@@ -27,6 +37,7 @@ export function createRunView({ root, element, inSteps, focus }) {
   }
   function start(steps) {
     clear()
+    runReport.start(steps.map(({node}) => node))
     progress.max = steps.length
     progress.value = 0
     label.textContent = '0 of ' + steps.length
@@ -44,6 +55,7 @@ export function createRunView({ root, element, inSteps, focus }) {
     if (!button) return
     const final = ['Done', 'Reused', 'Failed', 'Skipped', 'Stopped'].includes(phase)
     const status = final || phase === 'Waiting' ? phase : 'Running'
+    runReport.report(node, status)
     if (status === 'Running') active = node.id
     if (final) {
       if (!settled.has(node.id) && (phase === 'Done' || phase === 'Reused')) progress.value++
@@ -59,6 +71,8 @@ export function createRunView({ root, element, inSteps, focus }) {
     for (const { node } of steps) {
       if (!settled.has(node.id)) report(node, stopped && active === node.id ? 'Stopped' : 'Skipped')
     }
+    runReport.finish(stopped)
+    reportButton.hidden = false
     const failed = progress.value !== events.size
     label.textContent =
       (stopped ? 'Stopped' : failed ? 'Needs attention' : 'Complete') +

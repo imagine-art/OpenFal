@@ -1,0 +1,22 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+test('completed local workflow can download a private-data-free report and clear it on graph change', async ({page}) => {
+  await page.goto('/#workflows')
+  const root = page.locator('#workflows')
+  const report = root.getByRole('button', {name:'Download run report'})
+  await expect(report).toBeHidden()
+  await root.getByLabel('Prompt', {exact:true}).fill('SECRET_TEST_PROMPT')
+  await root.locator('[data-run]').click()
+  await expect(root.getByRole('status')).toContainText('Completed')
+  await expect(report).toBeVisible()
+  const download = page.waitForEvent('download')
+  await report.click()
+  const saved = await readFile(await (await download).path(),'utf8')
+  const value = JSON.parse(saved)
+  expect(value.outcome).toBe('Complete')
+  expect(value.steps).toHaveLength(3)
+  expect(value.steps.every(s => s.state === 'Done')).toBe(true)
+  expect(saved).not.toContain('SECRET_TEST_PROMPT')
+  await root.getByLabel('Remove Output').click()
+  await expect(report).toBeHidden()
+})
