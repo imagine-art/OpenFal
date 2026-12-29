@@ -239,6 +239,41 @@ test('audio edits undo, branch and reopen from a saved project with byte-identic
   await expect(root.getByRole('button', { name: 'Redo', exact: true })).toBeDisabled()
 })
 
+test('SRT import is undoable and a bad file leaves the edited captions intact', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.goto('/#audio')
+  const root = page.locator('.mf')
+  await root.getByLabel('End (s)').fill('2.5')
+  await root.getByLabel('End (s)').press('Tab')
+  const panel = root.locator('.mf-captions')
+  await panel.locator('summary').click()
+  await panel.locator('[data-add]').click()
+  const line = panel.getByLabel('Caption 1')
+  await line.fill('Original')
+  await line.press('Tab')
+  const source = '1\r\n00:00:00,125 --> 00:00:01,250\r\nOne\r\n\r\n2\r\n00:00:01,250 --> 00:00:02,500\r\nTwo\r\n'
+  const upload = async (text) => {
+    const pending = page.waitForEvent('filechooser')
+    await panel.getByRole('button', { name: 'Import SRT' }).click()
+    await (await pending).setFiles({
+      name: 'sample.srt', mimeType: 'application/x-subrip', buffer: Buffer.from(text),
+    })
+  }
+  await upload(source)
+  await expect(panel.getByLabel('Caption 2')).toHaveValue('Two')
+  await panel.locator('[data-undo-caption]').click()
+  await expect(line).toHaveValue('Original')
+  await panel.locator('[data-redo-caption]').click()
+  await line.fill('Edited')
+  await line.press('Tab')
+  await upload(source.replace('02,500', '02,501'))
+  await expect(root.locator('.mf-note')).toContainText('cue 2')
+  await expect(line).toHaveValue('Edited')
+  await panel.screenshot({ path: test.info().outputPath('srt-captions.png') })
+  expect(String(await save(page, '.mf [data-srt]'))).toBe(source.replace('One', 'Edited'))
+  expect(String(await save(page, '.mf [data-vtt]'))).toContain('00:00:00.125 --> 00:00:01.250\nEdited')
+})
+
 test('timed captions keep real selection timing through save, reopen, subtitle export and movie encoding', async ({ page }) => {
   await page.goto('/#audio')
   const root = page.locator('.mf')

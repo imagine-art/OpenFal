@@ -1,5 +1,6 @@
 import { html, render } from 'lit-html'
 import { captions, transcribed, webvtt, burnCaptions, transcriptInput } from './captions.js'
+import { readSubRip, subRip } from './subrip.js'
 import { editHistory } from './edit-history.js'
 import { download } from '../console/store.js'
 import { mediaRequest, attachment } from './provider.js'
@@ -18,7 +19,8 @@ export function transcript(host, { runner, selection, status, action, draft, sig
    <div class="mf-bars"><button data-transcribe>Transcribe · paid key</button><a href="#jobs">Queue</a></div>
    <div data-lines></div>
    <div class="mf-bars"><button data-add>Add caption</button><button data-undo-caption>Undo caption</button><button data-redo-caption>Redo caption</button></div>
-   <div class="mf-bars"><button data-text>Download text</button><button data-vtt>Download captions</button></div>
+   <div class="mf-bars"><button data-import-srt>Import SRT</button>
+   <button data-text>Download text</button><button data-vtt>Download captions</button><button data-srt>Download SRT</button></div>
    <p>Burn captions into a new video up to a minute long. It uses the selected audio and a plain background or your silent video track. The last frame holds if needed.</p>
    <div class="mf-bars"><button data-clip>Choose video</button><button data-clear hidden>Remove video</button><small data-name></small></div>
    <button data-movie>Download captioned movie</button>`
@@ -58,7 +60,7 @@ export function transcript(host, { runner, selection, status, action, draft, sig
       <label>Caption ${i + 1}<textarea .value=${text} @change=${(e) => update(i, { text: e.target.value })}></textarea></label>
     `)}`, $('[data-lines]'))
     timing()
-    for (const el of panel.querySelectorAll('[data-movie],[data-vtt],[data-text]')) el.disabled = !lines.length
+    for (const el of panel.querySelectorAll('[data-movie],[data-vtt],[data-srt],[data-text]')) el.disabled = !lines.length
     $('[data-name]').textContent = file?.name || ''
     $('[data-clear]').hidden = !file
   }
@@ -111,6 +113,32 @@ export function transcript(host, { runner, selection, status, action, draft, sig
       ? 'Set the times the provider could not give for ' + unclear + ' of them before export.'
       : 'Review the timing before export.'))
   })
+  const picker = document.createElement('input')
+  picker.type = 'file'
+  picker.accept = '.srt'
+  $('[data-import-srt]').onclick = () => picker.click()
+  picker.onchange = () => {
+    const selected = picker.files[0]
+    picker.value = ''
+    if (!selected || signal.aborted) return
+    action(async (job) => {
+      if (selected.size > 1024 * 1024) throw Error('Use an SRT file up to 1 MiB.')
+      const previous = lines
+      const bytes = await selected.arrayBuffer()
+      if (signal.aborted || job.aborted || previous !== lines) return
+      let text
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      } catch {
+        throw Error('Save the SRT file as UTF-8 and try again.')
+      }
+      const imported = readSubRip(text, duration())
+      change(imported)
+      status('Imported ' + imported.length + ' captions. Use Undo caption to restore the previous lines.')
+    })
+  }
+  $('[data-srt]').onclick = () => action(() =>
+    download(new Blob([subRip(editedCaptions())], { type: 'application/x-subrip;charset=utf-8' }), 'captions.srt'))
   $('[data-text]').onclick = () => action(() => {
     const text = lines.map((c) => c.text).join('\n')
     if (!text.trim()) throw Error('Write at least one line to download a transcript.')
