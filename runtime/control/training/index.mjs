@@ -123,6 +123,7 @@ function trainer({ env = process.env, acquire, home = join(homedir(), '.openfal'
         HOME: toolkit ? setupDir : homedir(), PATH: '/usr/local/bin:/usr/bin:/bin',
         HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1',
         GIT_TERMINAL_PROMPT: '0', WANDB_MODE: 'disabled', DO_NOT_TRACK: '1',
+        PYTHON_DOTENV_DISABLED: '1', NO_ALBUMENTATIONS_UPDATE: '1',
         ...(!setup && { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' }),
       },
     })
@@ -220,6 +221,11 @@ function trainer({ env = process.env, acquire, home = join(homedir(), '.openfal'
         if (input.action === 'resume' && (!await exists(join(dir, 'latest.zip')) ||
             !await exists(join(dir, 'images')) || await exists(join(dir, 'adapter.safetensors'))))
           throw Error('The saved checkpoint and original pictures are required to resume unfinished training.')
+        if (toolkit && input.action === 'resume') {
+          // Recover the last observations even if the runner exited before the close handler ran.
+          const last = await json(join(dir, 'progress.json')).catch(() => null)
+          if (last?.loss) await write(join(dir, 'loss.json'), last)
+        }
         if (input.action === 'render') {
           if (!await exists(join(dir, 'adapter.safetensors'))) throw Error('Finish training before using this style.')
           await write(join(dir, 'sample.json'), { prompt: info.trigger + ' ' + input.prompt, seed: input.seed, scale: input.scale })

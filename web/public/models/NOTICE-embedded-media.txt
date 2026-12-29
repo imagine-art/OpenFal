@@ -43,3 +43,55 @@ The browser encoder and frame reader adapt ImagineArt's OpenKrea tools
 https://github.com/imagine-art/OpenKrea/tree/61b41a0685b972140d1086556b270733b86c2d08/src/tools
 MP4 and WebM output use Vanilagy's muxers (MIT).
 See ../LICENSE-mp4-muxer.txt and ../LICENSE-webm-muxer.txt.
+
+The English speech worker uses CMUdict and the local English rules above.
+It ships no eSpeak engine or phonemizer binary. The video tools use browser
+WebCodecs and container writers. No FFmpeg or x264 build is supplied with
+the browser app. A remote provider's encoder runs under that provider's terms.
+
+Browser binaries
+
+The ONNX Runtime target above uses Microsoft's SIMD and threads build options.
+The app selects one thread. Microsoft's target definitions are at
+https://github.com/microsoft/onnxruntime/blob/6af1a932e2286d5c58166085d24c68783033edee/cmake/onnxruntime_webassembly.cmake
+
+Pica 10.0.3 (MIT) includes the resize convolution and unsharp mask WebAssembly
+modules in dist/pica.mjs. Its build script uses Emscripten with -O3, WASM=1
+and SIDE_MODULE=1. See ../third-party-notices.txt and
+https://github.com/nodeca/pica/blob/f897666f18e9daeff540fe03d2708ba74214a046/support/compile-emsdk.sh
+
+Portrait segmentation uses @mediapipe/tasks-vision 1.5.0 (Apache-2.0).
+Google supplies vision_wasm_internal.js and vision_wasm_internal.wasm
+prebuilt. The npm archive does not specify the full compiler invocation.
+See ../third-party-notices.txt for the package, metrics and component notices.
+The Selfie Segmenter model is requested from Google when this tool is used.
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite
+
+Bundled examples and data
+
+The OpenFal marks and studio illustrations are project artwork. The app uses
+the local renders for catalog covers and photo edits. The source checkout
+lists scenes and camera settings in docs/studio-art.json. The transparent
+examples use the U²-Net small model listed in ../third-party-notices.txt.
+The cutout run records are in docs/real-runs/subjects/verified.json.
+The search index contains model metadata from https://api.fal.ai/v1/models.
+Each provider and model retains its own terms.
+
+The red boat video in the generator tour was made by OpenFal's story
+workflow with the Kokoro voice above and AnticPan L-P1 artwork. See
+docs/real-runs/story.json in the source checkout for the input and revisions.
+OpenFal adapted the Mini Pixel Art sampling code (MIT) from
+https://github.com/AnticPan/mini-pixel-art/tree/b0ba29f8994082ab1af89351bcce9f2d86919269
+The palette, vocabulary and model are retrieved when the tool is used from
+https://huggingface.co/AnticPan/mini-pixel-art/tree/bd954d7888f863e37a6af8846bb523bf6aec214f
+The upstream training dataset is separate. See the Mini Pixel Art notice
+in ../third-party-notices.txt for its CC0 dedication and Krea terms.
+
+The Inter Latin variable font is from @fontsource-variable/inter (OFL-1.1).
+Its full license and the Lucide and Feather icon credits are in
+../third-party-notices.txt. The sandbox's p-map and Fast Average Color
+source and MIT licenses are listed in ../LICENSE-sandbox.txt.
+
+See ../release-inventory.json for the production package versions, source
+digests, emitted asset names and copies of code supplied with the desktop
+runner. See ../bundled-licenses.json for Vite's JS dependency notices.

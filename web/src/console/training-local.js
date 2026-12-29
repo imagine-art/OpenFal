@@ -109,7 +109,7 @@ export function localTraining({ runner, signal, note, handle, root, show, select
         validateDataset(items, trigger, permitted)
         if (!draft.prompt.trim()) throw Error('Describe a sample picture.')
         if (toolkit && draft.prompt.includes('--')) throw Error('Remove double dashes from the sample description.')
-        const settings = toolkit ? { steps:draft.steps } : { epochs:draft.epochs }
+        const settings = toolkit ? { steps:draft.toolkitSteps } : { epochs:draft.epochs }
         const run = await call({ action:'submit', base, trigger, prompt:draft.prompt, rights:permitted, items, ...settings })
         await refresh(run.id)
       })
@@ -131,8 +131,8 @@ export function localTraining({ runner, signal, note, handle, root, show, select
       </div>
       ${toolkit ? installer() : setup}
       ${ready ? html`<div class="oc-actions">
-        ${toolkit ? html`<label>Training steps<select @change=${(e) => edit({steps:Number(e.target.value)})}>
-          ${[500,1000,1500].map((n) => html`<option ?selected=${draft.steps === n}>${n}</option>`)}
+        ${toolkit ? html`<label>Training steps<select @change=${(e) => edit({toolkitSteps:Number(e.target.value)})}>
+          ${[10,100,500,1000,1500,2000,3000,4000].map((n) => html`<option ?selected=${draft.toolkitSteps === n}>${n}</option>`)}
         </select></label>` : html`<label>Passes over each picture<select @change=${(e) => edit({epochs:Number(e.target.value)})}>
           ${[1,5,10,20,50].map((n) => html`<option ?selected=${draft.epochs === n}>${n}</option>`)}
         </select></label>`}

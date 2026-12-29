@@ -8,7 +8,7 @@ import { fileData } from './file-data.js'
 import { selectedImages, validateDataset, hostedDataset, trainer, flux, fluxInput, trainingRequest } from './training-data.js'
 
 const storage = 'openfal.training.v1'
-const defaults = { base: 'fal', mode: 'style', epochs: 5, seed: 42, selected: [], trigger: 'MYSTYLE', steps: 500, prompt: 'A lighthouse at dawn', scale: 1 }
+const defaults = { base: 'fal', mode: 'style', epochs: 5, seed: 42, selected: [], trigger: 'MYSTYLE', steps: 500, toolkitSteps: 500, prompt: 'A lighthouse at dawn', scale: 1 }
 export async function training({ paint, note, runner, handle, signal, samples, id, root }) {
   let draft = { ...defaults }
   try {

@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
@@ -75,6 +76,13 @@ def base():
 
     if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
         raise RuntimeError("Choose a Linux machine with a compatible NVIDIA GPU and CUDA 13 driver.")
+    report("Loading the image trainer")
+    sys.path.insert(0, str(SOURCE))
+    from extensions_built_in.sd_trainer import SDTrainerExtension
+    from extensions_built_in.diffusion_models.z_image import ZImageModel
+    from diffusers import ZImagePipeline
+
+    SDTrainerExtension.get_process()
     report("Downloading the full Z-Image base · 20.6 GB")
     snapshot_download(repo_id="Tongyi-MAI/Z-Image", revision=REV, local_dir=MODEL,
                       allow_patterns=[*BASE, "*.json", "*.txt", "*.model", "*.jinja"],
@@ -132,14 +140,25 @@ def train():
     total = recipe()
     loss = {}
     if ACTION == "resume":
-        # A stop while saving can leave a truncated file newer than the last good one.
-        if OUT.exists():
-            shutil.rmtree(OUT)
+        # A stop mid-save may leave a newer, truncated adapter. Unpack and
+        # validate the last published one before replacing any training files.
         OUT.mkdir(parents=True)
-        with ZipFile("latest.zip") as bundle:
-            bundle.extractall(OUT)
+        with TemporaryDirectory(dir=WORK) as temp, ZipFile("latest.zip") as bundle:
+            entries = [name for name in bundle.namelist() if re.fullmatch(r"style_\d+\.safetensors", name)]
+            if len(entries) != 1:
+                raise ValueError("The saved checkpoint is incomplete. Start a new job.")
+            adapter = Path(bundle.extract(entries[0], temp))
+            valid(adapter)
+            step = int(adapter.stem.split("_")[-1])
+            if "optimizer.pt" in bundle.namelist():
+                bundle.extract("optimizer.pt", temp)
+            for old in [*OUT.glob("style_*.safetensors"), OUT / "style.safetensors", OUT / "optimizer.pt"]:
+                old.unlink(missing_ok=True)
+            for item in Path(temp).iterdir():
+                os.replace(item, OUT / item.name)
         if Path("loss.json").exists():
-            loss.update(json.loads(Path("loss.json").read_text()).get("loss", []))
+            history = json.loads(Path("loss.json").read_text()).get("loss", [])
+            loss.update((n, value) for n, value in history if n <= step)
     report("Preparing captions and pictures")
     cmd = [PYTHON, "-I", "-u", SOURCE / "run.py", WORK / "train.json"]
     previous = None
