@@ -63,7 +63,7 @@ The body accepts a required `prompt` of up to 1,500 characters and an optional i
 | --- | --- |
 | `GET status_url` | Poll for `IN_QUEUE`, `IN_PROGRESS` or `COMPLETED`. Add `?logs=1` for event timestamps. |
 | `GET response_url` | After completion, read the data URL in `images[0].url` and the pinned `revision`. |
-| `PUT cancel_url` | Only waiting jobs can be cancelled. A successful cancellation returns HTTP 202. |
+| `PUT cancel_url` | Waiting jobs, and jobs rendering on this computer, can be cancelled. HTTP 202 means the request was accepted; check the status to see that a render has stopped. |
 
 The local queue returns 409 for a result requested too early, 410 for a cancelled job and 422 for a failed or interrupted one. For a client that only needs to submit to one deployment, issue a scoped key and use [`POST /control`](operator.md#try-an-end-to-end-run). Scoped keys work only on that route.
 

@@ -16,13 +16,17 @@ export interface QueueOptions {
   concurrency: number;
 }
 
-/** An in-process job queue. Jobs run in the order they were submitted. */
+/**
+ * An in-process job queue. Each lane runs its jobs in the order they were submitted, so a full
+ * lane does not hold up the others.
+ */
 export class JobQueue {
   #jobs = new Map<string, Job>();
   #requestKeys = new Map<string, string>();
   #waiting: string[] = [];
-  #running = new Map<string, AbortController>();
+  #running = new Map<string, { controller: AbortController; lane: string }>();
   #listeners: JobListener[] = [];
+  #removers: JobListener[] = [];
   #started = false;
   #stopped = false;
   #options: QueueOptions;
@@ -34,6 +38,11 @@ export class JobQueue {
   /** Called with a job every time its status changes. */
   onChange(listener: JobListener): void {
     this.#listeners.push(listener);
+  }
+
+  /** Called with a job that is being deleted. Throwing keeps the job. */
+  onRemove(listener: JobListener): void {
+    this.#removers.push(listener);
   }
 
   get(id: string): Job | undefined {
@@ -86,8 +95,28 @@ export class JobQueue {
     if (job.status !== 'queued' && job.status !== 'running') throw new HttpError(409, `Job already ${job.status}`);
     this.#waiting = this.#waiting.filter((other) => other !== id);
     this.#finish(job, 'cancelled');
-    this.#running.get(id)?.abort();
+    this.#running.get(id)?.controller.abort();
     return job;
+  }
+
+  /** Forget a finished job and delete its result files. Its request key can then be used again. */
+  remove(id: string): void {
+    const job = this.#jobs.get(id);
+    if (!job) throw new HttpError(404, 'Job not found');
+    if (job.status === 'queued' || job.status === 'running') throw new HttpError(409, 'Cancel the job before deleting it');
+    // A cancelled model may still be writing until it settles.
+    if (this.#running.has(id)) throw new HttpError(409, 'The job is still stopping. Try again shortly.');
+    const folder = `/files/${id}/`;
+    for (const other of [...this.#waiting, ...this.#running.keys()]) {
+      if (Object.values(this.#jobs.get(other)!.input).some((value) => String(value).startsWith(folder))) {
+        throw new HttpError(409, `Job ${other} still needs a result of this one`);
+      }
+    }
+    // Files and saved records go first: if that fails, the job is still listed and can be deleted again.
+    this.#options.files.remove(id);
+    for (const listener of this.#removers) listener(job);
+    this.#jobs.delete(id);
+    if (job.requestKey && this.#requestKeys.get(job.requestKey) === id) this.#requestKeys.delete(job.requestKey);
   }
 
   start(): void {
@@ -98,7 +127,7 @@ export class JobQueue {
   /** Abort running jobs without recording a result for them. */
   stop(): void {
     this.#stopped = true;
-    for (const controller of this.#running.values()) controller.abort();
+    for (const { controller } of this.#running.values()) controller.abort();
   }
 
   #add(job: Job): void {
@@ -122,17 +151,31 @@ export class JobQueue {
     this.#emit(job);
   }
 
+  /** Jobs without a lane, including any whose model is gone, share the server's own slots. */
+  #lane(id: string): { name: string; jobs: number } {
+    const lane = this.#options.models.get(this.#jobs.get(id)!.model)?.lane;
+    return lane ?? { name: '', jobs: this.#options.concurrency };
+  }
+
+  #hasRoom(id: string): boolean {
+    const { name, jobs } = this.#lane(id);
+    let busy = 0;
+    for (const running of this.#running.values()) if (running.lane === name) busy += 1;
+    return busy < jobs;
+  }
+
   #pump(): void {
-    while (this.#started && !this.#stopped && this.#running.size < this.#options.concurrency) {
-      const id = this.#waiting.shift();
-      if (!id) return;
-      void this.#run(this.#jobs.get(id)!);
+    while (this.#started && !this.#stopped) {
+      const next = this.#waiting.findIndex((id) => this.#hasRoom(id));
+      if (next < 0) return;
+      const [id] = this.#waiting.splice(next, 1);
+      void this.#run(this.#jobs.get(id!)!);
     }
   }
 
   async #run(job: Job): Promise<void> {
     const controller = new AbortController();
-    this.#running.set(job.id, controller);
+    this.#running.set(job.id, { controller, lane: this.#lane(job.id).name });
     const workDir = join(this.#options.workDir, job.id);
     job.status = 'running';
     job.startedAt = new Date().toISOString();

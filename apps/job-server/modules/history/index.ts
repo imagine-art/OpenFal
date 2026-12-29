@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Job, Module } from '../../src/types.ts';
 
@@ -19,6 +19,7 @@ const history: Module = {
       renameSync(`${target}.tmp`, target);
     };
     app.jobs.onChange(save);
+    app.jobs.onRemove((job) => rmSync(join(dir, `${job.id}.json`), { force: true }));
   },
   // Restoring here, after every module has added its models, lets queued jobs run.
   start(app) {

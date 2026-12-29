@@ -227,15 +227,17 @@ export function comparisonEngine({
         if (job.status === 'completed') return mediaUrl({ image: job.image })
         if (!['queued', 'running'].includes(job.status)) throw Error(job.error || job.status)
         if (stopped()) {
-          if (job.status === 'queued') {
-            try {
-              await runner.control({ action: 'cancel', id })
-            } catch {
-              throw Error('Could not cancel this job. Check the queue on your computer.')
-            }
-            throw Error('Cancelled before rendering.')
+          try {
+            await runner.control({ action: 'cancel', id })
+          } catch {
+            // A finished job, or one on another worker, cannot be cancelled from here.
+            throw Error(job.status === 'queued'
+              ? 'Could not cancel this job. Check the queue on your computer.'
+              : 'Tracking stopped. Check your local queue.')
           }
-          throw Error('Tracking stopped. Check your local queue.')
+          throw Error(job.status === 'queued'
+            ? 'Cancelled before rendering.'
+            : 'Cancellation requested. Check your local queue.')
         }
         onUpdate({ state: job.status === 'running' ? 'Rendering on this computer' : 'Queued locally' })
         await sleep()

@@ -58,3 +58,25 @@ test('a queued provider request is cancelled by its own ID only when the editor 
   await assert.rejects(editor.execute(job, stopAfterSubmitting, () => stopped), /Cancellation requested/)
   assert.deepEqual(cancelled, [['provider/model', 'request-2']])
 })
+
+test('stopping a deployment run cancels the job even after it has started', async () => {
+  for (const [status, reply, message] of [
+    ['running', 'accepts', /Cancellation requested/],
+    ['running', 'refuses', /Tracking stopped/],
+    ['queued', 'accepts', /Cancelled before rendering/],
+  ]) {
+    const calls = []
+    const engine = comparisonEngine({ runner: {
+      async control(body) {
+        calls.push(body.action)
+        if (body.action === 'submit') return { id: 'job' }
+        if (body.action === 'cancel' && reply === 'refuses') throw Error('another worker')
+        return { status }
+      },
+    } })
+    const prepared = { item: { provider: 'deployment', model: 'forest' }, input: { prompt: 'owl' } }
+    let checks = 0
+    await assert.rejects(engine.execute(prepared, () => {}, () => checks++ > 0, {}), message)
+    assert.deepEqual(calls, ['submit', 'result', 'cancel'])
+  }
+})

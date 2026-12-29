@@ -1,5 +1,6 @@
 import { createReadStream, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { pipeline } from 'node:stream';
 import { HttpError } from './errors.ts';
 import { contentType } from './files.ts';
 import { json, readJson } from './http.ts';
@@ -54,7 +55,9 @@ function serveFile(req: IncomingMessage, res: ServerResponse, path: string): voi
   headers['content-length'] = size === 0 ? 0 : end - start + 1;
   res.writeHead(headers['content-range'] ? 206 : 200, headers);
   if (req.method === 'HEAD' || size === 0) res.end();
-  else createReadStream(path, { start, end }).pipe(res);
+  // pipeline closes the file when the client gives up, which browsers do on every seek. There is
+  // no one left to tell about an error: the response is destroyed with it.
+  else pipeline(createReadStream(path, { start, end }), res, () => {});
 }
 
 export const coreRoutes: Route[] = [
@@ -96,6 +99,14 @@ export const coreRoutes: Route[] = [
     },
   },
   {
+    method: 'DELETE',
+    path: '/v1/jobs/:id',
+    handler: (_req, res, { app, params }) => {
+      app.jobs.remove(params.id!);
+      json(res, 200, { id: params.id, deleted: true });
+    },
+  },
+  {
     method: 'POST',
     path: '/v1/jobs/:id/cancel',
     handler: (_req, res, { app, params }) => json(res, 200, publicJob(app.jobs.cancel(params.id!))),
@@ -112,5 +123,5 @@ export const indexRoute: Route = {
   method: 'GET',
   path: '/',
   handler: (_req, res) =>
-    json(res, 200, { name: 'OpenFal', endpoints: ['GET /v1/models', 'POST /v1/jobs', 'GET /v1/jobs', 'GET /v1/jobs/:id', 'POST /v1/jobs/:id/cancel'] }),
+    json(res, 200, { name: 'OpenFal', endpoints: ['GET /v1/models', 'POST /v1/jobs', 'GET /v1/jobs', 'GET /v1/jobs/:id', 'POST /v1/jobs/:id/cancel', 'DELETE /v1/jobs/:id'] }),
 };

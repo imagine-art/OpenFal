@@ -33,8 +33,11 @@ export const httpQueue = {
     }
     const logs = url.searchParams.get('logs') === '1'
     if (op === 'cancel') {
-      if (job.status !== 'queued') return reply(409, { error: 'Only waiting jobs can be cancelled.' })
-      call('cancel', { id })
+      try {
+        call('cancel', { id })
+      } catch (error) {
+        return reply(409, { error: error.message })
+      }
       return reply(202, { status: 'CANCELLATION_REQUESTED', request_id: id })
     }
     if (job.status === 'cancelled') return reply(410, { ...response, error: 'Request cancelled.' })

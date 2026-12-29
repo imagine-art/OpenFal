@@ -23,6 +23,7 @@ curl -s http://127.0.0.1:4000/v1/jobs
 | `POST /v1/jobs` | Submit `{model, input}`. Repeating an `Idempotency-Key` returns the first job. |
 | `GET /v1/jobs`, `GET /v1/jobs/:id` | Read job status, result files and errors. |
 | `POST /v1/jobs/:id/cancel` | Cancel a queued or running job. |
+| `DELETE /v1/jobs/:id` | Delete a finished job and its result files. |
 
 ## What is included
 
@@ -30,6 +31,7 @@ curl -s http://127.0.0.1:4000/v1/jobs
 | --- | --- |
 | [Playground](modules/playground/README.md) | A web page with a form for every model. |
 | [Job history](modules/history/README.md) | Jobs and results that survive a restart. |
+| [Retention](modules/retention/README.md) | Delete old jobs and their files after a number of days. |
 | [Your own programs](modules/commands/README.md) | Run a Python script or any local program as a queued model. |
 | [Image generation](modules/image-api/README.md) | Any OpenAI-style image API, with your own key. |
 | [Another machine](modules/remote-workers/README.md) | Use the models of a second computer with a GPU. |
@@ -38,7 +40,9 @@ curl -s http://127.0.0.1:4000/v1/jobs
 | [Webhooks](modules/webhooks/README.md) | Call your app when a job finishes. |
 | [Access keys](modules/access-keys/README.md) | Ask for a key on every request. |
 
-The server listens on this computer only. Set up access keys before you change `OPENFAL_HOST`. Other settings are `OPENFAL_PORT`, `OPENFAL_DATA_DIR` and `OPENFAL_CONCURRENCY` (jobs run at once, 1 by default).
+The server listens on this computer only. Set up access keys before you change `OPENFAL_HOST`. Other settings are `OPENFAL_PORT`, `OPENFAL_DATA_DIR` and `OPENFAL_CONCURRENCY` (local jobs run at once, 1 by default).
+
+Work done elsewhere waits in its own lane: each [other machine](modules/remote-workers/README.md) and the [image API](modules/image-api/README.md) run one job at a time without taking a local slot.
 
 ## Add a module
 

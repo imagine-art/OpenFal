@@ -7,7 +7,7 @@ With Node 22.23 or later in the 22.x series, run `npm ci`, `npm ci --prefix runt
 ## Try an end-to-end run
 
 1. Choose **Deployments**, keep the Landscape Studio CPU engine, give the endpoint a name such as `my-studio` and deploy. This renderer uses procedural graphics. Select ComfyUI instead to run an installed image checkpoint on a GPU. Review the sample prompt. Activation renders a sample on each selected computer.
-2. Submit a prompt. Inspect the job in Local queue and save the resulting image to Assets. Pausing blocks new submissions and holds waiting jobs until resume. Only waiting jobs can be cancelled.
+2. Submit a prompt. Inspect the job in Local queue and save the resulting image to Assets. Pausing blocks new submissions and holds waiting jobs until resume. Cancel stops a waiting job at once. A job rendering on this computer is asked to stop and stays `running` until ComfyUI confirms it. If the stop cannot be confirmed, the job is marked failed with the reason. Jobs running on another worker cannot be cancelled.
 3. Deploy the same name with a different prefix. The old revision remains available for rollback. Jobs retain their original revision. For a lost worker connection, wait for the original worker to reconnect before retrying.
 4. To let another local process submit to the endpoint, issue a scoped key. Keep it outside source control. Revoke it in API keys or restart the runner. Inspect jobs using the owner session.
 
@@ -30,7 +30,7 @@ curl http://127.0.0.1:8789/control \
 | #serverless | Inspect worker health and jobs, drain or resume machines, submit requests | Runner |
 | #runners | Follow machine events and logs, filter them and copy a link to one event | Runner, fal account for hosted machines |
 | [#deployments](screens/ops-deployments.jpg) | Test revisions, activate or roll back, pause and resume | Runner and selected workers |
-| #local | Watch live requests, cancel waiting jobs, retry and save outputs to Assets | Runner |
+| #local | Watch live requests, cancel jobs, retry and save outputs to Assets | Runner |
 | #compute | Check local models, inspect fal machines and metrics, manage Lambda rentals | Runner, separate provider credentials |
 | #cluster | [Blur a picture or run a custom model](cog-containers.md) and manage workloads | Paired runner with Cog and Docker for the example, an approved Cog service for custom models, or kubectl for cluster management |
 | #usage | Filter requests, inspect timings and costs, export JSON | Browser or paired workers |
@@ -116,9 +116,9 @@ JS
 | `POST /local/{name}` | Submit a prompt and optional seed. Returns a request ID and three URLs. |
 | `GET /local/{name}/requests/{id}/status?logs=1` | Read state, position while waiting, timestamps and completed processing time. |
 | `GET /local/{name}/requests/{id}` | Retrieve the image data URL and pinned revision after completion. |
-| `PUT /local/{name}/requests/{id}/cancel` | Cancel a waiting job. A running or finished job returns HTTP 409. |
+| `PUT /local/{name}/requests/{id}/cancel` | Cancel a waiting job, or ask a job rendering on this computer to stop. A finished job, or one on another worker, returns HTTP 409. |
 | `GET /local/{name}/requests/{id}/status/stream` | Follow a submitted job using server-sent events. |
 | `POST /local/{name}/stream` | Submit and receive status and the completed image. Add `?chunks=1` to transfer the image in parts. |
 | `WS /local/{name}/realtime` | Send a private first frame containing the owner token, then one prompt at a time. |
 
-HTTP paths accept `Authorization: Bearer <owner>` or `Authorization: Key <owner>`. For WebSockets, send `{"token":"<owner>"}` within five seconds, wait for `READY` and send `{"prompt":"Evening at the lake"}`. Use JSON text or MessagePack binary frames. Keep credentials out of URLs, browser bundles and logs. Closing a stream leaves the job in the queue. Use the request ID to retrieve its output or cancel while it is still waiting. The local CPU renderer produces procedural images.
+HTTP paths accept `Authorization: Bearer <owner>` or `Authorization: Key <owner>`. For WebSockets, send `{"token":"<owner>"}` within five seconds, wait for `READY` and send `{"prompt":"Evening at the lake"}`. Use JSON text or MessagePack binary frames. Keep credentials out of URLs, browser bundles and logs. Closing a stream leaves the job in the queue. Use the request ID to retrieve its output or cancel it. The local CPU renderer produces procedural images.

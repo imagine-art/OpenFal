@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { HttpError } from './errors.ts';
 import type { OutputFile } from './types.ts';
@@ -45,6 +45,12 @@ export class FileStore {
     mkdirSync(join(this.root, folder), { recursive: true });
     writeFileSync(target, data);
     return { url: `/files/${folder}/${name}`, name, contentType: contentType(name), bytes: Buffer.byteLength(data) };
+  }
+
+  /** Delete a folder and every file in it. */
+  remove(folder: string): void {
+    if (!SEGMENT.test(folder)) throw new HttpError(400, 'Invalid file name');
+    rmSync(join(this.root, folder), { recursive: true, force: true });
   }
 
   /** Accepts a data: URL or a /files/ URL. Other URLs are never fetched. */
