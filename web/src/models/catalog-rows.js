@@ -1,6 +1,7 @@
 import { artwork } from './art.js'
 import curated from './collections.json' with { type: 'json' }
-export const { sections, labs } = curated
+export const sections = curated.sections
+export const labs = curated.labs
 const aliases = {
   fal: 'fal-ai',
   ltx: 'ltx',

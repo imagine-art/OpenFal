@@ -20,6 +20,13 @@ const html = (script) => `<!doctype html>
 <title>OpenFal · 3D scene editor</title>
 </head><body><script type="module" src="${script}"></script></body></html>`
 
+// Their notices ship in splat/LICENSE.txt, next to the editor that uses them.
+export const bundledPackages = [
+  'playcanvas', '@playcanvas/observer', '@playcanvas/pcui', '@playcanvas/splat-transform', '@adobe/spz',
+  '@fontsource-variable/inter', 'i18next', 'i18next-http-backend', 'i18next-browser-languagedetector',
+  '@babel/runtime', 'mediabunny',
+]
+
 // Collect the exact notices installed with the locked browser dependencies.
 // Keep the source location alongside the unmodified MPL dependency.
 function licenses() {
@@ -28,11 +35,7 @@ function licenses() {
     ...['libwebp', 'emscripten', 'zstd', 'zlib'].map((name) =>
       name + '\n' + readFileSync(join(root, 'LICENSE.' + name), 'utf8')),
   ]
-  for (const name of [
-    'playcanvas', '@playcanvas/observer', '@playcanvas/pcui', '@playcanvas/splat-transform', '@adobe/spz',
-    '@fontsource-variable/inter', 'i18next', 'i18next-http-backend', 'i18next-browser-languagedetector',
-    '@babel/runtime', 'mediabunny',
-  ]) {
+  for (const name of bundledPackages) {
     const folder = join(packages, name)
     const { version } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
     const files = readdirSync(folder).filter((file) => /^(licen[cs]e|copying|notice)(\..+)?$/i.test(file))
@@ -70,6 +73,19 @@ function contents({ path, type }) {
   return JSON.stringify(strings)
 }
 
+// Vite reads one file at a time, so it cannot tell that a name in an import or
+// export list is only a type. The upstream build uses the full compiler for that.
+const typeOnly = (() => {
+  const code = readdirSync(root + '/src', { recursive: true }).filter((file) => file.endsWith('.ts'))
+    .map((file) => readFileSync(join(root, 'src', file), 'utf8')).join('\n')
+  const names = (pattern) => new Set([...code.matchAll(pattern)].map((match) => match[1]))
+  const values = names(/^\s*(?:export )?(?:default )?(?:abstract )?(?:async )?(?:class|const|let|function|enum)\s+(\w+)/gm)
+  return new Set([...names(/^\s*(?:export )?(?:type|interface)\s+(\w+)/gm)].filter((name) => !values.has(name)))
+})()
+const markTypes = (code) => code.replace(/^((?:import|export)\s*\{)([^}]*)\}/gm, (all, start, list) =>
+  start + list.replace(/(^|,)(\s*)(?!type\s)(\w+)/g, (item, comma, space, name) =>
+    typeOnly.has(name) ? comma + space + 'type ' + name : item) + '}')
+
 let entryRef
 export const splatPlugins = [{
   name: 'openfal-splat-editor',
@@ -89,7 +105,7 @@ export const splatPlugins = [{
       const icon = encodeURIComponent(readFileSync(id, 'utf8'))
       return 'export default ' + JSON.stringify('data:image/svg+xml,' + icon)
     }
-    if (id.endsWith('.ts')) return patch(id.slice(src.length), () => readFileSync(id, 'utf8'))
+    if (id.endsWith('.ts')) return markTypes(patch(id.slice(src.length), () => readFileSync(id, 'utf8')))
   },
   configureServer(server) {
     const files = assets()

@@ -36,7 +36,7 @@ test('screens have no empty controls, excluded links or silent error handlers', 
 })
 
 test('examples are identified and drawing progress comes from the transfer or actual step', () => {
-  assert.match(screens.get('src/app.js'), /showResult\(\{ image: landscape\(params\(\)\), info: 'Example/)
+  assert.match(screens.get('src/app.js'), /showResult\(\{ image: firstPicture, info: 'Example/)
   assert.match(screens.get('src/sandbox/index.js'), /round\.demo \? 'Browser examples'/)
   const worker = screens.get('src/pixel/worker.js')
   assert.match(worker, /100 \* fraction/)
@@ -59,6 +59,8 @@ test('all local screen imports resolve to existing files and named exports', () 
       const path = part.source?.value
       if (path?.startsWith('.') && !path.includes('vendor/')) {
         const target = posix.join(posix.dirname(file), path.split('?')[0])
+        // Type-only imports disappear in the build; the type check covers them.
+        if (part.importKind === 'type') continue
         if (!posix.extname(target) || /\.[jt]s$/.test(target)) imports.push({ file, target, part })
       }
     }

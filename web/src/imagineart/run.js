@@ -4,8 +4,7 @@ export const connected = runner => runner.localApp && runner.status?.imagineart 
   runner.status.providers?.includes('imagineart')
 
 export function checkLink(value, maxLength = 2048) {
-  let url
-  try { url = new URL(value) } catch {}
+  const url = URL.canParse(value) ? new URL(value) : null
   if (typeof value !== 'string' || value.length > (maxLength ?? 2048) ||
       !/^https:\/\//i.test(value) || !url || url.username || url.password)
     throw Error('Use a public HTTPS link without login details, up to ' + (maxLength ?? 2048) + ' characters.')

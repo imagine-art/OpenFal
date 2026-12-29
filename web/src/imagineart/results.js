@@ -33,8 +33,9 @@ function outputTile(runner, result, kind, index, signal) {
       } else {
         const key = result.localRequestId
         asset = await saveAsset(await asData(file), name, 'Generated', key ? { request: key } : {})
-        if (key && !index) await db.runs.update(key, { asset }).catch(() => {})
         message = 'Saved to Assets.'
+        if (key && !index) await db.runs.update(key, { asset })
+          .catch(() => { message = 'Saved to Assets. History could not link to it.' })
       }
     } catch (error) {
       message = error.name === 'QuotaExceededError' ? 'Storage is full. Download the file instead.' : error.message
