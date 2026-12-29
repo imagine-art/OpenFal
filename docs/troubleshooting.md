@@ -17,6 +17,7 @@ If a paid request appears stuck, [check the existing job](#a-hosted-job-timed-ou
 | --- | --- |
 | A downloaded studio disconnected | Keep the launcher running and reopen the URL it prints. In **Advanced connection settings**, use **Reconnect this computer** if offered. |
 | Port 8789 is in use | A standalone runner may already be active. Use its terminal token or stop it with **Ctrl+C** before starting another one. |
+| Another OpenFal runner is using this job database | The launcher and the standalone runner share one queue. Use the one already open or stop it with **Ctrl+C**. To run both, set a different `OPENFAL_DB` for one of them. |
 | HTTP 401 or a pairing prompt after reload | [Pair again](getting-started.md#pair-the-standalone-runner) with the current token. A restart creates a new token. Use the provider key only in the launcher or runner environment. |
 | HTTP 403 or blocked local access | Use the runner on the same computer. For a private host, check the exact [trusted origin](self-hosting.md#publish-the-static-site). If the browser blocks the website's connection, open the studio locally. |
 | HTTP 409 while generating | Wait for the running job or installation to finish. Check **Local queue** and ComfyUI before retrying. |

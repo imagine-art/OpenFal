@@ -25,8 +25,27 @@ const config = z
   .strict()
 const params = z.object({ prompt: z.string().trim().min(1).max(1500), seed: seed.optional() }).strict()
 export const inputSchema = z.toJSONSchema(params)
+// Hold an exclusive lock beside the database for the life of the runner. The operating
+// system releases it when the process ends, so a crash never leaves a stale lock.
+function claim(file) {
+  const lock = new DatabaseSync(file + '.lock')
+  try {
+    lock.exec('BEGIN EXCLUSIVE')
+  } catch (error) {
+    lock.close()
+    // SQLITE_BUSY
+    if (error.errcode !== 5) throw error
+    throw Object.assign(
+      Error('Another OpenFal runner is using this job database. Use that runner or stop it first.'),
+      { code: 'RUNNER_ACTIVE' },
+    )
+  }
+  return lock
+}
 export function platform({ file = ':memory:', execute, installed, verifySample, notify, hookOptions, available = () => true, workers = [], workerRequest, cluster }) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  // Claim the database first. Opening it marks unfinished jobs as interrupted.
+  const lock = file === ':memory:' ? undefined : claim(file)
   const db = new DatabaseSync(file)
   const updates = new EventEmitter()
   const keys = new Map()
@@ -367,6 +386,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       hooks.close()
       pool.close()
       db.close()
+      lock?.close()
     },
   }
 }
