@@ -4,7 +4,8 @@ import { liveQuery } from 'dexie'
 import { db, list, when } from './store.js'
 import { fileData } from './file-data.js'
 import { collectionLinks } from './collection-links.js'
-import { archive } from './image-archive.js'
+import { archiveAssets } from './image-archive.js'
+import { parseAssetsArchive } from './asset-archive.js'
 import { folderName, assetName, browse, byDay, parents } from './asset-model.js'
 import './assets.css'
 
@@ -209,6 +210,31 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     Object.assign(options, { text: '', tags: '', source: '' })
     note('Added ' + items.length + ' to ' + items[0].folder)
   }
+  async function importArchive(e) {
+    const field = e.target,
+      file = field.files?.[0]
+    field.value = ''
+    if (!file) return
+    if (file.size > 120 * 1024 * 1024) throw Error('Choose an Assets archive up to 120 MiB.')
+    const entries = parseAssetsArchive(new Uint8Array(await file.arrayBuffer()))
+    const items = []
+    for (const entry of entries) {
+      const folder = folderName(entry.folder, [...all, ...items])
+      const data = await fileData(new File([entry.bytes], entry.name || entry.file, { type: entry.type }), 32)
+      items.push({
+        id: crypto.randomUUID(),
+        at: Date.now(),
+        name: entry.name || entry.file,
+        data,
+        folder,
+        origin: 'upload',
+        tags: entry.tags,
+      })
+    }
+    await db.transaction('rw', db.assets, () => db.assets.bulkAdd(items))
+    Object.assign(options, { text: '', tags: '', source: '' })
+    note('Imported ' + items.length + (items.length === 1 ? ' picture.' : ' pictures.'))
+  }
   const change = (key) => (e) => {
     options[key] = e.target.value
     show()
@@ -339,7 +365,14 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
             ${selecting ? 'Done selecting' : 'Select'}
           </button>
           <button ?disabled=${!(selecting ? chosen : filtered).length}
-            @click=${handle(() => archive(selecting ? chosen : filtered))}>Download ZIP</button>
+            @click=${handle(() => archiveAssets(selecting ? chosen : filtered))}>Download ZIP</button>
+          <label class="oa-upload"
+            >Import archive<input
+              aria-label="Import assets archive"
+              type="file"
+              accept=".zip,application/zip"
+              @change=${handle(importArchive)}
+          /></label>
           <a href="#training">Build dataset →</a>
           <label class="oa-upload"
             >Upload pictures<input

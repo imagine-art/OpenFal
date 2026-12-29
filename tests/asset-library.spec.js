@@ -52,8 +52,12 @@ for (const width of [1440, 390])
     const pending = page.waitForEvent('download')
     await lib.getByText('Download ZIP').click()
     const zip = unzipSync(await readFile(await (await pending).path()))
-    expect(Object.keys(zip)).toHaveLength(1)
-    expect(Buffer.from(zip['image-0001.png'])).toEqual(bytes)
+    expect(Object.keys(zip)).toHaveLength(2)
+    expect(JSON.parse(Buffer.from(zip['assets.json']).toString())).toEqual({
+      version: 1,
+      assets: [{ file: 'assets/Green crown.png', name: 'Green crown', folder: 'Field studies', tags: 'green, headwear' }],
+    })
+    expect(Buffer.from(zip['assets/Green crown.png'])).toEqual(bytes)
     await rows.click()
     const image = page.waitForEvent('download')
     await details.getByText('Download', { exact: true }).click()
@@ -159,6 +163,48 @@ test('real local preview URL, reload in another tab, revoke, exact run lineage a
   } finally {
     app.close()
   }
+})
+
+test('portable archive keeps names, folders and tags when imported', async ({ page }) => {
+  await page.goto('/#assets')
+  const lib = page.locator('.oa-library')
+  const rows = lib.locator('.oc-grid button')
+  const details = lib.locator('.oc-detail')
+  await lib.getByLabel('Upload assets').setInputFiles([original, alt])
+  await expect(rows).toHaveCount(2)
+  await rows.filter({ hasText: 'workflow.png' }).click()
+  await details.locator('[name=name]').fill('Green crown')
+  await details.locator('[name=folder]').fill('Keep')
+  await details.locator('[name=tags]').fill('marked, green')
+  await details.getByText('Save changes').click()
+  await expect(page.locator('.oc-message')).toContainText('Changes saved')
+  await details.getByText('Close').click()
+  const pending = page.waitForEvent('download')
+  await lib.getByText('Download ZIP').click()
+  const archivePath = await (await pending).path()
+  const zip = unzipSync(await readFile(archivePath))
+  expect(JSON.parse(Buffer.from(zip['assets.json']).toString()).assets).toContainEqual({
+    file: 'assets/Green crown.png',
+    name: 'Green crown',
+    folder: 'Keep',
+    tags: 'marked, green',
+  })
+  await lib.getByLabel('Import assets archive').setInputFiles(archivePath)
+  await expect(page.locator('.oc-message')).toContainText('Imported 2 pictures')
+  await expect(rows).toHaveCount(4)
+  await lib.locator('summary').click()
+  await lib.getByLabel('Filter by tags').fill('marked, green')
+  await lib.getByText('Match all tags').click()
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({ hasText: 'Green crown' })).toHaveCount(2)
+  await expect(lib.getByLabel('Folder', { exact: true }).locator('option', { hasText: 'Keep' })).toHaveCount(1)
+  await lib.getByLabel('Import assets archive').setInputFiles({
+    name: 'bad.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from('not a zip'),
+  })
+  await expect(page.locator('.oc-message')).toContainText('Assets archive')
+  await expect(rows).toHaveCount(2)
 })
 
 test('unsaved details stay off the next picture', async ({ page }) => {

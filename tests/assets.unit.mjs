@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assetName, browse, folderName, parents, byDay } from '../web/src/console/asset-model.js'
+import { packAssets, parseAssetsArchive } from '../web/src/console/asset-archive.js'
+import { zipSync, strToU8 } from 'fflate'
 const items = [
   { id: 'a', name: 'First light', tags: 'Snow, blue', folder: 'Winter', at: Date.now(), request: 'r' },
   {
@@ -35,4 +37,22 @@ test('folder aliases, separate words, exact tag matching, lineage, source and da
   assert.equal(byDay(items, 'newest').size, 3)
   assert.equal(byDay(items, 'name').size, 1)
   assert.equal(assetName({ name: 'A:B.png', data: 'data:image/jpeg;base64,AA==' }), 'A-B.jpg')
+})
+
+test('Assets archive keeps names, folders, tags and duplicate filenames unique', async () => {
+  const data = 'data:image/png;base64,' + Buffer.from('firstbytes').toString('base64')
+  const blob = packAssets([
+    { name: 'Same.png', folder: 'Winter', tags: 'snow, blue', data },
+    { name: 'Same', folder: 'Winter', tags: 'snow', data },
+  ])
+  const parsed = parseAssetsArchive(new Uint8Array(await blob.arrayBuffer()))
+  assert.deepEqual(parsed.map((x) => x.file), ['assets/Same.png', 'assets/Same-2.png'])
+  assert.deepEqual(
+    { name: parsed[0].name, folder: parsed[0].folder, tags: parsed[0].tags, type: parsed[0].type },
+    { name: 'Same.png', folder: 'Winter', tags: 'snow, blue', type: 'image/png' },
+  )
+  assert.equal(Buffer.from(parsed[1].bytes).toString(), 'firstbytes')
+  assert.throws(() => parseAssetsArchive(zipSync({ 'assets.json': strToU8('{"version":1,"assets":[]}') }, { level: 0 })), /no pictures/)
+  assert.throws(() => parseAssetsArchive(zipSync({ 'assets.json': strToU8('{"version":1') }, { level: 0 })), /Assets archive/)
+  assert.throws(() => parseAssetsArchive(zipSync({ 'assets.json': strToU8('{"version":1,"assets":[{"file":"assets/missing.png","name":"x","folder":"Uploads","tags":""}]}') }, { level: 0 })), /Assets archive/)
 })

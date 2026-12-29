@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from 'fflate'
 import { download } from './store.js'
+import { packAssets } from './asset-archive.js'
 export function pack(items, captions = false) {
   const files = {}
   if (!items.length) throw Error('Choose images first.')
@@ -16,4 +17,7 @@ export function pack(items, captions = false) {
 }
 export function archive(items, captions = false) {
   download(pack(items, captions), captions ? 'training.zip' : 'assets.zip')
+}
+export function archiveAssets(items) {
+  download(packAssets(items), 'assets.zip')
 }
