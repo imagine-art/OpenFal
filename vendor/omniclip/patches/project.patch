@@ -1,5 +1,5 @@
 diff --git a/s/context/actions.ts b/s/context/actions.ts
-index 67d5e49..cef1d15 100644
+index 67d5e49..d97b9be 100644
 --- a/s/context/actions.ts
 +++ b/s/context/actions.ts
 @@ -6,14 +6,15 @@ import {actionize_historical, actionize_non_historical} from "./../utils/actioni
@@ -38,6 +38,20 @@ index 67d5e49..cef1d15 100644
  	set_project_name: state => (value: string) => {
  		state.projectName = value
  	},
+@@ -98,6 +110,13 @@ export const historical_actions = actionize_historical({
+ 		const effect = state.effects.find(effect => effect.id === id) as TextEffect
+ 		effect.content = content
+ 	},
++    // One drag or trim is one history entry, so one undo reverses all of it.
++    place_effect: state => (id: string, place: {start_at_position?: number, track?: number, start?: number, end?: number}, pushed: string[] = [], by = 0) => {
++        for (const effect of state.effects) {
++            if (effect.id === id) Object.assign(effect, place)
++            else if (pushed.includes(effect.id)) effect.start_at_position += by
++        }
++    },
+ 	set_effect_track: state => (effect: AnyEffect, track: number) => {
+ 		const helper = new Helpers(state)
+ 		helper.get_effect(effect.id)!.track = track
 diff --git a/s/context/context.ts b/s/context/context.ts
 index 23f561f..86b50c7 100644
 --- a/s/context/context.ts
@@ -697,10 +711,44 @@ index 7f72f7f..e073338 100644
  			const url = await this.create_video_thumbnail(video)
  			videos.push({element: video, file, hash, kind: "video", thumbnail: url, frames, duration})
 diff --git a/s/context/controllers/timeline/controller.ts b/s/context/controllers/timeline/controller.ts
-index df54b8c..29b20a8 100644
+index df54b8c..429a93c 100644
 --- a/s/context/controllers/timeline/controller.ts
 +++ b/s/context/controllers/timeline/controller.ts
-@@ -174,8 +174,8 @@ export class Timeline {
+@@ -73,11 +73,6 @@ export class Timeline {
+ 		}
+ 	}
+ 
+-	#push_effects_forward(effects_to_push: AnyEffect[], push_by: number) {
+-		effects_to_push.forEach(c => this.actions.set_effect_start_position(c, c.start_at_position + push_by)
+-		)
+-	}
+-
+ 	#calculate_space_between_effect_after_and_before_grabbed_effect(effect_before: AnyEffect, effect_after: AnyEffect) {
+ 		const space = effect_after.start_at_position - (effect_before.start_at_position + (effect_before.end - effect_before.start))
+ 		return space
+@@ -117,15 +112,12 @@ export class Timeline {
+ 	}
+ 
+ 	set_proposed_timecode(effect: AnyEffect, {proposed_place, duration, effects_to_push}: ProposedTimecode) {
+-		this.actions.set_effect_start_position(effect, proposed_place.start_at_position)
+-		this.actions.set_effect_track(effect, proposed_place.track)
+-		if(duration && effect.duration !== duration) {
+-			const end = effect.start + duration
+-			this.actions.set_effect_end(effect, end)
+-		}
+-		if(effects_to_push) {
+-			this.#push_effects_forward(effects_to_push, (effect.end - effect.start))
+-		}
++		const {start_at_position, track} = proposed_place
++		const end = duration && effect.duration !== duration ? effect.start + duration : effect.end
++		const pushed = effects_to_push?.map(({id}) => id) ?? []
++		// Selecting a clip also drops it where it was. Keep that out of the history.
++		if(!pushed.length && start_at_position === effect.start_at_position && track === effect.track && end === effect.end) return
++		this.actions.place_effect(effect.id, {start_at_position, track, end}, pushed, effect.end - effect.start)
+ 	}
+ 
+ 	#exclude_grabbed_effect_from_proposals(effect_to_exclude: string, effects: AnyEffect[]) {
+@@ -174,8 +166,8 @@ export class Timeline {
  		const normalized_timecode = this.#normalize_to_timebase(state)
  		const is_between = get_effects_at_timestamp([effect], normalized_timecode)
  		const if_split_effect_is_atleast_one_frame = 
@@ -712,9 +760,25 @@ index df54b8c..29b20a8 100644
  			const end = normalized_timecode - (effect.start_at_position - effect.start)
  			this.actions.set_effect_end(effect, end)
 diff --git a/s/context/controllers/timeline/parts/drag-related/effect-trim.ts b/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
-index 5ee439e..41df348 100644
+index 5ee439e..c9fd9e4 100644
 --- a/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
 +++ b/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
+@@ -65,12 +65,12 @@ export class effectTrimHandler {
+ 		if(this.side === "left") {
+ 			const normalized_start = Math.round(this.#start / frame_duration) * frame_duration
+ 			const normalized_start_at = Math.round(this.#start_at / frame_duration) * frame_duration
+-			this.actions.set_effect_start(effect, normalized_start)
+-			this.actions.set_effect_start_position(effect, normalized_start_at)
++			if(normalized_start !== effect.start || normalized_start_at !== effect.start_at_position)
++				this.actions.place_effect(effect.id, {start: normalized_start, start_at_position: normalized_start_at})
+ 			this.onDrop.publish({effectId: effect.id})
+ 		} else {
+ 			const normalized_end = Math.round(this.#end / frame_duration) * frame_duration
+-			this.actions.set_effect_end(effect, normalized_end)
++			if(normalized_end !== effect.end) this.actions.place_effect(effect.id, {end: normalized_end})
+ 			this.onDrop.publish({effectId: effect.id})
+ 		}
+ 	}
 @@ -85,6 +85,9 @@ export class effectTrimHandler {
  		this.initial_start_position = effect.start_at_position
  		this.initial_start = effect.start

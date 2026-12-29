@@ -110,6 +110,13 @@ export const historical_actions = actionize_historical({
 		const effect = state.effects.find(effect => effect.id === id) as TextEffect
 		effect.content = content
 	},
+    // One drag or trim is one history entry, so one undo reverses all of it.
+    place_effect: state => (id: string, place: {start_at_position?: number, track?: number, start?: number, end?: number}, pushed: string[] = [], by = 0) => {
+        for (const effect of state.effects) {
+            if (effect.id === id) Object.assign(effect, place)
+            else if (pushed.includes(effect.id)) effect.start_at_position += by
+        }
+    },
 	set_effect_track: state => (effect: AnyEffect, track: number) => {
 		const helper = new Helpers(state)
 		helper.get_effect(effect.id)!.track = track

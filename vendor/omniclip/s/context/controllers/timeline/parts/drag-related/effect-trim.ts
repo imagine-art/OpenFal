@@ -65,12 +65,12 @@ export class effectTrimHandler {
 		if(this.side === "left") {
 			const normalized_start = Math.round(this.#start / frame_duration) * frame_duration
 			const normalized_start_at = Math.round(this.#start_at / frame_duration) * frame_duration
-			this.actions.set_effect_start(effect, normalized_start)
-			this.actions.set_effect_start_position(effect, normalized_start_at)
+			if(normalized_start !== effect.start || normalized_start_at !== effect.start_at_position)
+				this.actions.place_effect(effect.id, {start: normalized_start, start_at_position: normalized_start_at})
 			this.onDrop.publish({effectId: effect.id})
 		} else {
 			const normalized_end = Math.round(this.#end / frame_duration) * frame_duration
-			this.actions.set_effect_end(effect, normalized_end)
+			if(normalized_end !== effect.end) this.actions.place_effect(effect.id, {end: normalized_end})
 			this.onDrop.publish({effectId: effect.id})
 		}
 	}

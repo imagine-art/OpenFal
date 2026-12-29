@@ -73,11 +73,6 @@ export class Timeline {
 		}
 	}
 
-	#push_effects_forward(effects_to_push: AnyEffect[], push_by: number) {
-		effects_to_push.forEach(c => this.actions.set_effect_start_position(c, c.start_at_position + push_by)
-		)
-	}
-
 	#calculate_space_between_effect_after_and_before_grabbed_effect(effect_before: AnyEffect, effect_after: AnyEffect) {
 		const space = effect_after.start_at_position - (effect_before.start_at_position + (effect_before.end - effect_before.start))
 		return space
@@ -117,15 +112,12 @@ export class Timeline {
 	}
 
 	set_proposed_timecode(effect: AnyEffect, {proposed_place, duration, effects_to_push}: ProposedTimecode) {
-		this.actions.set_effect_start_position(effect, proposed_place.start_at_position)
-		this.actions.set_effect_track(effect, proposed_place.track)
-		if(duration && effect.duration !== duration) {
-			const end = effect.start + duration
-			this.actions.set_effect_end(effect, end)
-		}
-		if(effects_to_push) {
-			this.#push_effects_forward(effects_to_push, (effect.end - effect.start))
-		}
+		const {start_at_position, track} = proposed_place
+		const end = duration && effect.duration !== duration ? effect.start + duration : effect.end
+		const pushed = effects_to_push?.map(({id}) => id) ?? []
+		// Selecting a clip also drops it where it was. Keep that out of the history.
+		if(!pushed.length && start_at_position === effect.start_at_position && track === effect.track && end === effect.end) return
+		this.actions.place_effect(effect.id, {start_at_position, track, end}, pushed, effect.end - effect.start)
 	}
 
 	#exclude_grabbed_effect_from_proposals(effect_to_exclude: string, effects: AnyEffect[]) {
