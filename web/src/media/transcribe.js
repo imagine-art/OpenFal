@@ -1,5 +1,5 @@
 import { html, render } from 'lit-html'
-import { captions, webvtt, burnCaptions, transcriptInput } from './captions.js'
+import { captions, transcribed, webvtt, burnCaptions, transcriptInput } from './captions.js'
 import { editHistory } from './edit-history.js'
 import { download } from '../console/store.js'
 import { mediaRequest, attachment } from './provider.js'
@@ -105,9 +105,11 @@ export function transcript(host, { runner, selection, status, action, draft, sig
       input: transcriptInput(await attachment(selection(), signal), lang.value, translate.checked),
     })
     if (!data || signal.aborted) return
-    const cues = captions(data.chunks, duration())
-    change(cues.map(({ start, end, text }) => ({ text, timestamp: [start, end] })))
-    status('Transcribed ' + cues.length + ' lines. Review the timing before export.')
+    const { lines: heard, unclear } = transcribed(data.chunks, duration())
+    change(heard)
+    status('Transcribed ' + heard.length + ' lines. ' + (unclear
+      ? 'Set the times the provider could not give for ' + unclear + ' of them before export.'
+      : 'Review the timing before export.'))
   })
   $('[data-text]').onclick = () => action(() => {
     const text = lines.map((c) => c.text).join('\n')

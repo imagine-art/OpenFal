@@ -138,3 +138,32 @@ test('Wizper sends the selected language and the shortest supported segment for 
     })
   }
 })
+
+test('a paid transcript keeps every spoken line when the provider leaves out or mixes up times', async () => {
+  const { captions, transcribed } = await import('../web/src/media/captions.js')
+  const clean = [{ timestamp: [0, 1.2], text: ' One ' }, { timestamp: [1.2, null], text: 'two' }, { timestamp: [2, null], text: 'three' }]
+  const good = transcribed(clean, 3)
+  assert.equal(good.unclear, 0)
+  assert.deepEqual(good.lines, captions(clean, 3).map(({ start, end, text }) => ({ text, timestamp: [start, end] })))
+
+  const { lines, unclear } = transcribed([
+    { timestamp: [null, 1], text: 'no start' },
+    { timestamp: [1, 1], text: 'no length' },
+    { timestamp: [1, 1.5], text: ' ' },
+    { timestamp: [0.5, null], text: 'out of order' },
+    { timestamp: [null, null], text: 'no times' },
+    { timestamp: [2, 9], text: 'past the end' },
+  ], 3)
+  assert.deepEqual(lines, [
+    { text: 'no start', timestamp: [null, 1] },
+    { text: 'no length', timestamp: [1, 1] },
+    { text: 'out of order', timestamp: [0.5, null] },
+    { text: 'no times', timestamp: [null, 2] },
+    { text: 'past the end', timestamp: [2, 3] },
+  ])
+  assert.equal(unclear, 4)
+  // Exports still refuse them until the times are corrected.
+  assert.throws(() => captions(lines, 3), /caption 1/)
+  for (const empty of [undefined, [], [{ timestamp: [0, 1], text: '' }]])
+    assert.throws(() => transcribed(empty, 3), /No timed speech/)
+})

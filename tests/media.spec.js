@@ -383,3 +383,42 @@ test('Trellis submits a real photo only after approval and opens the returned GL
   expect(await save(page, '.mf [data-original]')).toEqual(glb)
   await expect(root.locator('[data-texture]')).toBeVisible()
 })
+
+test('a paid transcript with missing times is kept and can be corrected before export', async ({ page }) => {
+  const actions = []
+  await page.route('http://127.0.0.1:8789/**', (r) => {
+    if (r.request().url().endsWith('/status')) return r.fulfill({ json: { providers: ['fal'], models: [] } })
+    const { action } = r.request().postDataJSON()
+    actions.push(action)
+    if (action === 'submit') return r.fulfill({ json: { request_id: 'paid-transcript' } })
+    if (action === 'status') return r.fulfill({ json: { status: 'COMPLETED' } })
+    return r.fulfill({ json: { data: { text: 'One two three', languages: ['en'], chunks: [
+      { timestamp: [0, 0.5], text: 'One' },
+      { timestamp: [null, 1], text: 'two' },
+      { timestamp: [1, 1.5], text: 'three' },
+    ] } } })
+  })
+  await page.goto('/#audio')
+  await page.locator('#connect').click()
+  if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
+  await page.locator('#token').fill('fixture')
+  await page.locator('#pair button').click()
+  await expect(page.locator('#hardware')).toBeVisible()
+  await page.locator('#close').click()
+  const root = page.locator('.mf')
+  await expect(root.locator('[data-export]')).toBeEnabled()
+  await root.locator('.mf-captions summary').click()
+  page.on('dialog', (d) => d.accept())
+  await root.locator('[data-transcribe]').click()
+  await expect(root.locator('.mf-captions textarea')).toHaveCount(3)
+  await expect(root.locator('.mf-note')).toContainText('Set the times the provider could not give for 1')
+  const from = root.getByLabel('From (s)')
+  await expect(from.nth(1)).toHaveValue('')
+  await root.locator('[data-vtt]').click()
+  await expect(root.locator('[role=alert]')).toContainText('caption 2')
+  await from.nth(1).fill('0.5')
+  await from.nth(1).press('Tab')
+  const vtt = String(await save(page, '.mf [data-vtt]'))
+  expect(vtt).toContain('00:00:00.500 --> 00:00:01.000\ntwo')
+  expect(actions).toEqual(['submit', 'status', 'result'])
+})

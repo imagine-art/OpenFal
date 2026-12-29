@@ -23,6 +23,25 @@ export function captions(chunks, duration) {
   })
 }
 
+// A provider may leave out a time or return a range that cannot be used. The text
+// is already paid for, so keep every line and leave unknown times empty to fill in.
+export function transcribed(chunks, duration) {
+  const spoken = Array.isArray(chunks) ? chunks.filter((chunk) => chunk?.text?.trim()) : []
+  if (!spoken.length) throw Error('No timed speech found. Select a clip with speech.')
+  const limit = Math.round(duration * 1000) / 1000
+  const seconds = (value) => Number.isFinite(value) ? Math.min(limit, Math.max(0, Math.round(value * 1000) / 1000)) : null
+  let last = 0, unclear = 0
+  const lines = spoken.map(({ timestamp, text }, i) => {
+    const start = seconds(timestamp?.[0])
+    const next = i + 1 < spoken.length ? spoken[i + 1].timestamp?.[0] : limit
+    const end = seconds(timestamp?.[1] ?? next)
+    if (start === null || end === null || start < last || end <= start) unclear++
+    last = start ?? last
+    return { text: text.trim().replace(/\s+/g, ' '), timestamp: [start, end] }
+  })
+  return { lines, unclear }
+}
+
 export function webvtt(cues) {
   return compile({
     valid: true,
