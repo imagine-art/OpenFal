@@ -80,13 +80,22 @@ async function generate(input, pause, signal) {
   const save=Object.keys(prompt).find(id=>prompt[id].class_type==='SaveImage');
   const { prompt_id } = await request(base + '/prompt', json({ prompt }));
   if (typeof prompt_id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(prompt_id)) throw Error('ComfyUI rejected this checkpoint or graph.');
+  let missed = 0;
   for (let i = 0; i < 600; i++) {
     if (signal?.aborted) {
       await cancelPrompt(prompt_id);
       signal.throwIfAborted();
     }
     await wait(pause);
-    const entry = (await request(base + '/history/' + encodeURIComponent(prompt_id)))[prompt_id];
+    let entry;
+    try {
+      entry = (await request(base + '/history/' + encodeURIComponent(prompt_id)))[prompt_id];
+      missed = 0;
+    } catch (cause) {
+      // ComfyUI keeps rendering through one slow or failed status request, so keep waiting.
+      if (++missed < 5) continue;
+      throw Error('Lost contact with ComfyUI. Check its queue before retrying.', { cause });
+    }
     if (!entry) continue;
     if (entry.status?.status_str === 'error') throw Error('The picture could not finish. Close other GPU apps, then try a smaller size.');
     const file = entry.outputs?.[save]?.images?.[0];

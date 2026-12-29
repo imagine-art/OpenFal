@@ -60,8 +60,10 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY,name TEXT,rev INTEGER,submitted INTEGER,started INTEGER,finished INTEGER,status TEXT,body TEXT,image TEXT,error TEXT);
     CREATE TABLE IF NOT EXISTS drained_workers (name TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS events (idx INTEGER PRIMARY KEY,id TEXT,at INTEGER,kind TEXT,delivery TEXT);
-    UPDATE jobs SET status='interrupted',error='Runner stopped during execution. Review before retrying.' WHERE status='running';
   `)
+  const interrupted = all(
+    "UPDATE jobs SET status='interrupted',error='Runner stopped during execution. Review before retrying.' WHERE status='running' RETURNING id",
+  )
   if (!all('PRAGMA table_info(jobs)').some(c => c.name === 'worker'))
     db.exec('ALTER TABLE jobs ADD COLUMN worker TEXT')
   const teams = teamService({ db, all, one, run })
@@ -352,6 +354,8 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       return { name, drained: value }
     },
   }
+  // Subscribers heard these jobs start, so tell them they will not finish.
+  for (const { id } of interrupted) event(id, 'failed')
   schedule()
   return {
     receiveHook: hooks.receive,
