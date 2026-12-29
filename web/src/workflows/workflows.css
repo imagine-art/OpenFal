@@ -19,7 +19,7 @@
   .wf-toolbar input {
     flex: 1;
     font-weight: 500;
-    min-width: 130px;
+    min-width: 210px;
   }
   .wf-toolbar select {
     width: 175px;

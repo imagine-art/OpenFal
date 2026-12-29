@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { layeredEditor } from './layered-editor.js'
 const go = (page, id) => page.evaluate((id) => (location.hash = id), id)
 test('assets, search, editing, dataset, guided run and analytics', async ({ page }) => {
   const errors = []
@@ -11,9 +12,11 @@ test('assets, search, editing, dataset, guided run and analytics', async ({ page
   await page.getByRole('button', { name: 'browser', exact: true }).click()
   await page.getByText('View asset →').click()
   await page.getByRole('link', { name: 'Edit', exact: true }).click()
-  await page.getByLabel('Output width').fill('420')
-  await page.getByText('Apply', { exact: true }).click()
-  await page.getByText('Save a copy').click()
+  const editor = layeredEditor(page)
+  await editor.ready()
+  await editor.resize(420)
+  await editor.saveCopy()
+  await editor.root.getByText('View saved copy →').click()
   await expect(page.locator('.oc-grid button')).toHaveCount(2)
   await go(page, 'training')
   await page.getByText('Include image').first().click()

@@ -29,6 +29,7 @@ test('local resizing, extension, resampling and saving a PNG', async ({ page }) 
   await expect(page).toHaveURL(/#assets\//)
 })
 test('video tools hand the prompt to the schema form without submitting', async ({ page }) => {
+  test.setTimeout(60000)
   await page.route('https://**', (route) => route.abort())
   await page.route('https://api.fal.ai/v1/models?**', (route) => {
     const id = new URL(route.request().url()).searchParams.get('endpoint_id')
@@ -59,8 +60,18 @@ test('video tools hand the prompt to the schema form without submitting', async 
   for (const slug of ['ugc', 'ai-video-generator', 'text-to-video']) {
     await page.goto('/#tools/' + slug)
     await page.getByLabel('Video prompt').fill('Golden skies')
+    await page.getByLabel('Video model', { exact: true }).selectOption({ index: 1 })
     await page.locator('.ft-go').click()
     await expect(page.locator('#fields textarea')).toHaveValue('Golden skies')
+    // ImagineArt is the first choice and opens its own page with the same prompt.
+    await page.goto('/#tools/' + slug)
+    await page.getByLabel('Video prompt').fill('Silver rain')
+    await expect(page.getByLabel('Video model', { exact: true })).toHaveValue('imagineart')
+    await page.getByRole('button', { name: 'Review ImagineArt settings' }).click()
+    await expect(page).toHaveURL(/#imagineart\/video$/)
+    const imagine = page.locator('#imagineart')
+    await expect(imagine.getByLabel('Prompt', { exact: true })).toHaveValue('Silver rain', { timeout: 15000 })
+    await expect(imagine.getByText('Value required')).toBeHidden()
   }
 })
 

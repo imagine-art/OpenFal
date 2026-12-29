@@ -13,6 +13,9 @@
 .nested-fields button { margin: 3px; white-space: normal; padding: 6px 9px; }
 .nested-fields footer { display: flex; justify-content: flex-end; position: sticky; bottom: 0; background: white; }
 .nested-fields [role=alert] { color: #912125; }
+/* JSON Editor leaves its first message in place even with show_errors 'never'.
+   The dialog reports problems itself when you apply. */
+.nested-fields .errmsg { display: none; }
 #detail .nested-edit { margin: -8px 0 12px; padding: 5px 9px; font-size: 12px; }
 #detail #fields input[type=range] { width: 100%; accent-color: #6739de; padding: 0; margin: 0; }
 #detail #fields input[type=color] { width: 50px; padding: 2px; }

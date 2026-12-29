@@ -217,18 +217,25 @@ export function renderCatalog(query, reset = false, entries) {
   $('#more').textContent = (query ? 'Search more on ' : 'Load more from ') + catalog.name
 }
 function output(data, box) {
-  const seen = new Set()
-  const visit = (v, key = '', mime = '') => {
+  // A file can be listed under several names. Show it once, but keep every
+  // entry of a list: a model may return identical pictures as separate outputs.
+  const seen = new Map()
+  let shown = 0
+  const visit = (v, key = '', mime = '', entry) => {
     if (box.childElementCount >= 30) return
     if (typeof v === 'object' && v) {
       for (const [k, val] of Object.entries(v))
-        visit(val, k, k === 'url' && typeof v.content_type === 'string' ? v.content_type : '')
+        visit(val, k, k === 'url' && typeof v.content_type === 'string' ? v.content_type : '',
+          entry ?? (Array.isArray(v) ? { list: v, index: k } : undefined))
       return
     }
-    if (typeof v !== 'string' || seen.has(v) || seen.size >= 10) return
+    if (typeof v !== 'string' || shown >= 10) return
+    const first = seen.get(v)
+    if (seen.has(v) && !(entry && first?.list === entry.list && first.index !== entry.index)) return
     const localImage = /^data:image\/(?:png|jpeg|webp);base64,/.test(v)
     if (!localImage && !/^https:\/\//.test(v)) return
-    seen.add(v)
+    seen.set(v, entry)
+    shown++
     const a = text('a', 'Open result ↗', 'button')
     a.href = v
     a.target = '_blank'

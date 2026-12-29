@@ -47,6 +47,43 @@ body.theme-dark {
   margin-inline: 5px;
 }
 
+/* The frame markup names its phone buttons differently from the released
+   styles. Unstyled, that bar covers the main menu and blocks every tap. Place
+   the drawing tools and undo before the menu and the panels after it. */
+@media screen and (max-width: 700px) {
+  body .mobile_menu {
+    display: flex;
+    height: 50px;
+    pointer-events: none;
+  }
+  body .mobile_menu button {
+    width: 44px;
+    height: 50px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: no-repeat center / 22px;
+    filter: var(--mobile-menu-toggle-filter);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  body .mobile_menu .tools_button { background-image: url('./images/icons/tools.svg'); }
+  body .mobile_menu .undo_button { background-image: url('./images/icons/undo.svg'); }
+  body .mobile_menu .panels_button {
+    margin-left: auto;
+    background-image: url('./images/icons/panels.svg');
+  }
+  /* This release has no action for these two buttons. */
+  body .mobile_menu :is(.menu_button, .redo_button) { display: none; }
+  body .main_menu > ul.menu_bar {
+    padding: 0;
+    margin: 0 44px 0 88px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  body .main_menu > ul.menu_bar > li { flex: none; }
+}
+
 .toastify {
   max-width: min(420px, calc(100% - 30px));
   background: #29292d;

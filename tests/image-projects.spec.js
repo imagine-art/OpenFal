@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { difference, layeredEditor } from './layered-editor.js'
 
 async function compareDownload(page, link, result) {
   const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
@@ -9,43 +10,87 @@ async function compareDownload(page, link, result) {
 }
 
 for (const width of [1440, 390]) {
-  test('Image tools restore settings, comparison, pixels and redo after closing at ' + width, async ({ page }) => {
+  test('Image tools reopen a project from before layers with every saved version at ' + width, async ({ page }) => {
+    test.setTimeout(60000)
     await page.setViewportSize({ width, height: 900 })
     await page.route('https://**', (route) => route.abort())
     await page.goto('/#editor')
-    const editor = page.locator('.oe-editor')
-    await editor.getByLabel('Upload a picture').setInputFiles('web/public/portrait.jpg')
-    await editor.getByLabel('Output width').fill('320')
-    await editor.getByLabel('Crop').selectOption('4:5')
-    await editor.getByLabel('Contrast').fill('140')
-    await editor.getByRole('button', { name: 'Apply' }).click()
-    await expect(editor.locator('.oe-size')).toHaveText('320 × 400 px')
-    const image = editor.locator('.oe-stage img')
-    const edited = await image.getAttribute('src')
-    await editor.getByRole('button', { name: 'Original' }).click()
-    const original = await image.getAttribute('src')
-    expect(edited === original).toBe(false)
-    await editor.getByRole('button', { name: 'Reset' }).click()
-    await editor.getByRole('button', { name: 'Undo' }).click()
-    await editor.getByRole('button', { name: 'Save project' }).click()
-    await expect(page.locator('.oc-message')).toContainText('Project saved')
-    await editor.getByText('Assets', { exact: true }).click()
-    await expect(page.locator('.oa-library')).toBeVisible()
-    await page.reload()
+    const editor = layeredEditor(page)
+    const { root, size } = editor
+    await editor.open('web/public/portrait.jpg')
+    const original = page.url()
+    const full = await size.innerText()
+    // Earlier releases kept one picture with a list of settings and results.
+    const edited = await page.evaluate(async (id) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 400 })
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#b02050'
+      ctx.fillRect(0, 0, 320, 400)
+      const image = canvas.toDataURL()
+      const state = { width: '1024', crop: '', contrast: '100', cutout: false, original: true, source: -1, result: -1 }
+      const editProject = { at: Date.now(), index: 1, images: [image], states: [
+        state,
+        { ...state, width: '320', crop: '4:5', contrast: '140', original: false, result: 0 },
+        { ...state, width: '200', crop: '1:1' },
+      ] }
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('openfal-console-v1')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const tx = database.transaction('assets', 'readwrite')
+      const store = tx.objectStore('assets')
+      const found = store.get(id)
+      found.onsuccess = () => store.put({ ...found.result, editProject })
+      await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error) })
+      database.close()
+      return image
+    }, original.split('/').pop())
     await page.goto('/#editor')
-    await expect(editor.getByLabel('Output width')).toHaveValue('320')
-    await expect(editor.getByLabel('Contrast')).toHaveValue('140')
-    await expect(editor.getByLabel('Crop')).toHaveValue('4:5')
-    expect((await image.getAttribute('src')) === original).toBe(true)
-    await editor.getByRole('button', { name: 'Redo' }).click()
-    await expect(editor.getByLabel('Output width')).toHaveValue('1024')
-    await expect(editor.locator('[download]')).not.toHaveAttribute('href', /.+/)
-    await page.keyboard.press('Control+z')
-    await editor.getByRole('button', { name: 'Edited' }).click()
-    await expect(editor.locator('.oe-size')).toHaveText('320 × 400 px')
-    expect((await image.getAttribute('src')) === edited).toBe(true)
-    const bytes = await compareDownload(page, editor.locator('[download]'), edited)
-    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([320, 400])
+    await page.reload()
+    await editor.ready()
+    await expect(page.locator('.oc-message')).toContainText('earlier edits are available under Saved versions')
+    const versions = root.getByLabel('Saved versions')
+    await expect(versions.locator('option')).toHaveText([
+      'Original', '1 · 320 px · 4:5 · contrast 140%', '2 · 200 px · 1:1 · contrast 100% · apply settings',
+    ])
+    await expect(versions).toHaveValue('1')
+    await expect(size).toHaveText('320 × 400 px')
+    const exported = async () => {
+      const [file] = await Promise.all([
+        page.waitForEvent('download'), root.getByRole('button', { name: 'Download' }).click(),
+      ])
+      return 'data:image/png;base64,' + (await readFile(await file.path())).toString('base64')
+    }
+    expect(await difference(page, await exported(), edited)).toEqual({ most: 0, average: 0 })
+    const dialogs = []
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.message())
+      return dialog.accept()
+    })
+    const choose = async (index) => {
+      await versions.selectOption(index)
+      await root.getByRole('button', { name: 'Open version' }).click()
+      await expect(page.locator('.oc-message')).toContainText('Opened a previous version')
+    }
+    await choose('0')
+    await expect(size).toHaveText(full)
+    const portrait = 'data:image/jpeg;base64,' + (await readFile('web/public/portrait.jpg')).toString('base64')
+    expect(await difference(page, await exported(), portrait)).toEqual({ most: 0, average: 0 })
+    await choose('2')
+    await expect(size).toHaveText('200 × 200 px')
+    expect(dialogs).toEqual(Array(2).fill(
+      'Open this version as a new document? Download or save any current changes first.'))
+    await editor.saveCopy()
+    await page.reload()
+    await editor.ready()
+    await expect(size).toHaveText('200 × 200 px')
+    await expect(versions).toHaveCount(0)
+    // The copy leaves the older project and its versions in place.
+    await page.goto(original)
+    await editor.ready()
+    await expect(versions.locator('option')).toHaveCount(3)
+    await expect(size).toHaveText('320 × 400 px')
   })
 }
 

@@ -28,6 +28,8 @@ export async function editor({ paint, handle, id, note, signal, root }) {
   const previous = index => legacy?.images[legacy.states[index]?.result]
   const opened = source?.layers || !legacy ? source?.data : previous(legacy.index) || source.data
   let frame, w, busy = false, parent = source?.id
+  let finishLoading
+  const loaded = new Promise(resolve => { finishLoading = resolve })
   const $ = (selector) => root.querySelector(selector)
   const lock = (value) => {
     busy = value
@@ -58,6 +60,9 @@ export async function editor({ paint, handle, id, note, signal, root }) {
   }
   const saveCopy = async () => {
     note('Saving the picture and its layers…')
+    await w.FileOpen.Base_gui.finish_tool_changes()
+    const files = w.DocumentFile
+    const change = files.get_last_change()
     const layers = await exportFile('JSON')
     const data = await asDataURL(await exportFile('PNG'))
     const name = title()
@@ -68,6 +73,9 @@ export async function editor({ paint, handle, id, note, signal, root }) {
       return saveAsset(data, name, 'Edits', { parent, layers })
     })
     if (signal.aborted) return
+    // Otherwise the editor still warns about unsaved changes when the tab closes.
+    if (!files.file) files.set_file(files.create_file(name + '.json'))
+    files.mark_saved(files.file, change)
     parent = key
     history.replaceState(null, '', '#editor/' + key)
     const select = $('[data-source]')
@@ -115,15 +123,8 @@ export async function editor({ paint, handle, id, note, signal, root }) {
     $('[data-saved]').hidden = true
     note('Opened a previous version. Save a copy to keep editing it with layers.')
   })
-  const openFile = action(async (event) => {
-    const file = event.dataTransfer?.files[0] || event.target.files?.[0]
-    if (event.target.files) event.target.value = ''
-    if (!file) return
+  const openDocument = async (file) => {
     const layered = /\.(psd|json)$/i.test(file.name)
-    if (event.target.hasAttribute('data-layer')) {
-      await addLayer(await fileData(file), file.name)
-      return
-    }
     if (file.size > 64 * 1024 * 1024) throw Error('Choose a file up to 64 MB.')
     if ((parent || w.State.can_undo()) && !confirm('Replace the current document? Unsaved changes will be lost.')) return
     if (layered) {
@@ -140,6 +141,27 @@ export async function editor({ paint, handle, id, note, signal, root }) {
       const key = await saveAsset(data, file.name, 'Uploads')
       if (!signal.aborted) location.hash = 'editor/' + key
     }
+  }
+  const openFile = action(async (event) => {
+    const [file] = event.target.files
+    event.target.value = ''
+    if (!file) return
+    if (event.target.hasAttribute('data-layer')) await addLayer(await fileData(file), file.name)
+    else await openDocument(file)
+  })
+  // The page accepts a drop before the editor is ready. Keep that file and
+  // open it once loading ends; the event drops its files when it returns.
+  const dropFile = handle(async (event) => {
+    const dropped = [...event.dataTransfer?.files ?? []]
+    if (dropped.length > 1) throw Error('Drop one picture at a time.')
+    const [file] = dropped
+    if (!file) return
+    note('Opening ' + file.name + '…')
+    const failure = await loaded
+    if (signal.aborted) return
+    if (failure) throw failure
+    note('')
+    await perform(() => openDocument(file))
   })
   const mask = action(async () => {
     const gui = w.FileOpen.Base_gui
@@ -159,8 +181,13 @@ export async function editor({ paint, handle, id, note, signal, root }) {
   const boot = handle(async () => {
     if (signal.aborted) return
     w = frame.contentWindow
-    if (!w?.miniPaint) throw Error('The image editor could not load. Reload the page and try again.')
-    await w.miniPaint.ready
+    try {
+      if (!w?.miniPaint) throw Error('The image editor could not load. Reload the page and try again.')
+      await w.miniPaint.ready
+    } catch (error) {
+      finishLoading(error)
+      throw error
+    }
     signal.throwIfAborted()
     w.miniPaint.on_save = () => perform(saveCopy)
     try {
@@ -175,10 +202,11 @@ export async function editor({ paint, handle, id, note, signal, root }) {
       note('Could not open this document. Choose another picture or import a saved file.')
     } finally {
       if (!signal.aborted) lock(false)
+      finishLoading()
     }
   })
   paint(html`<section class="oe-editor" aria-label="Image editor" @dragover=${(e) => e.preventDefault()}
-    @drop=${(e) => { e.preventDefault(); openFile(e) }}>
+    @drop=${(e) => { e.preventDefault(); dropFile(e) }}>
     <div class="oc-title">
       <h1>Image editor</h1>
       <a href="#assets">Browse Assets</a>

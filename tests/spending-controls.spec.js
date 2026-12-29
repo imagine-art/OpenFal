@@ -6,6 +6,8 @@ test('review and release a local model lock, then re-arm it across tabs', async 
   await expect(screen).toContainText('Agent approvals')
   await expect(screen.getByRole('link', { name: 'Team, member and key limits' })).toHaveAttribute('href', '#teams/alerts')
   await screen.getByText(/Add alert/).click()
+  await expect(screen.locator('[name=provider]')).toHaveValue('imagineart')
+  await screen.locator('[name=provider]').selectOption('fal')
   await screen.locator('[name=limit]').fill('0.10')
   await screen.locator('[name=reserve]').fill('0.11')
   await screen.getByText('Block requests over the threshold').click()
