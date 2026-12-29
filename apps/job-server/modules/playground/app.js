@@ -99,6 +99,7 @@ function card(job) {
   const item = element('li', {}, head, element('div', { className: 'hint', textContent: text }));
   if (job.error) item.append(element('p', { className: 'error', textContent: job.error }));
   for (const file of job.output?.files ?? []) item.append(preview(file));
+  if (typeof job.output?.text === 'string' && job.output.text) item.append(element('p', { textContent: job.output.text }));
   if (job.status === 'queued' || job.status === 'running') {
     const cancel = element('button', { type: 'button', textContent: 'Cancel' });
     cancel.onclick = () => post(`/v1/jobs/${job.id}/cancel`, {}).then(refresh).catch(showError);

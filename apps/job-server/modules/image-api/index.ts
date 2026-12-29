@@ -1,6 +1,8 @@
-import type { Module, RunContext } from '../../src/types.ts';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { Module, OutputFile, RunContext } from '../../src/types.ts';
 
 const MAYBE_BILLED = 'The provider may have received this request and charged for it. It was not retried.';
+const PAID = 'The provider may have charged for this request.';
 
 function extension(data: Buffer): string {
   if (data.toString('latin1', 1, 4) === 'PNG') return 'png';
@@ -9,13 +11,34 @@ function extension(data: Buffer): string {
   throw new Error('The provider returned something that is not a PNG, JPEG or WebP image');
 }
 
+/** Waits between download attempts. Tests shorten them. */
+export const retry = { delaysMs: [500, 2000] };
+
+/** Fetching a result again costs nothing, unlike asking for a new one, so passing failures are retried. */
+async function download(url: string, ctx: RunContext): Promise<Buffer> {
+  for (let attempt = 0; ; attempt += 1) {
+    let problem: string;
+    let passing = true;
+    try {
+      // Result links are public or pre-signed, so the API key is not sent to them.
+      const response = await fetch(url, { signal: AbortSignal.any([ctx.signal, AbortSignal.timeout(120_000)]) });
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
+      await response.body?.cancel();
+      problem = `status ${response.status}`;
+      passing = response.status >= 500 || response.status === 408 || response.status === 429;
+    } catch (error) {
+      problem = (error as Error).message;
+    }
+    const delay = retry.delaysMs[attempt];
+    if (!passing || delay === undefined || ctx.signal.aborted) throw new Error(`Could not download the image (${problem})`);
+    await sleep(delay, undefined, { signal: ctx.signal });
+  }
+}
+
 async function imageBytes(item: { b64_json?: string; url?: string }, ctx: RunContext): Promise<Buffer> {
   if (item.b64_json) return Buffer.from(item.b64_json, 'base64');
   if (!item.url || !/^https?:\/\//i.test(item.url)) throw new Error('The provider returned no image');
-  // Result links are public or pre-signed, so the API key is not sent to them.
-  const response = await fetch(item.url, { signal: ctx.signal });
-  if (!response.ok) throw new Error(`Could not download the image (status ${response.status})`);
-  return Buffer.from(await response.arrayBuffer());
+  return download(item.url, ctx);
 }
 
 /** Image generation through any server with an OpenAI-style /images/generations endpoint. */
@@ -67,12 +90,22 @@ const imageApi: Module = {
           throw new Error(`The provider refused the request (status ${response.status}): ${detail}${response.status >= 500 ? ` ${MAYBE_BILLED}` : ''}`);
         }
         if (!body.data?.length) throw new Error(`The provider returned no images. ${MAYBE_BILLED}`);
-        const files = [];
-        for (const [index, item] of body.data.slice(0, 4).entries()) {
-          const bytes = await imageBytes(item, ctx);
-          files.push(ctx.saveFile(`image-${index + 1}.${extension(bytes)}`, bytes));
+        const files: OutputFile[] = [];
+        const items = body.data.slice(0, 4);
+        let problem = '';
+        for (const [index, item] of items.entries()) {
+          // One bad image must not throw away the others: the request has been paid for.
+          try {
+            const bytes = await imageBytes(item, ctx);
+            files.push(ctx.saveFile(`image-${index + 1}.${extension(bytes)}`, bytes));
+          } catch (error) {
+            if (ctx.signal.aborted) throw error;
+            problem = (error as Error).message;
+          }
         }
-        return { files };
+        if (!files.length) throw new Error(`${problem}. ${PAID}`);
+        const missing = items.length - files.length;
+        return missing ? { files, text: `${missing} of ${items.length} images could not be retrieved: ${problem}. ${PAID}` } : { files };
       },
     });
   },
