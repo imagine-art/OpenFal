@@ -40,8 +40,10 @@ for (const width of [390, 1440])
         await clean.route('https://**', (r) => r.abort())
         await clean.goto('/#workflows')
         const fresh = clean.locator('#workflows')
-        clean.once('dialog', (d) => d.dismiss())
+        const offered = clean.waitForEvent('dialog')
         await fresh.locator('input[type=file]').setInputFiles(await file.path())
+        // The name is unchanged before the question appears, so wait for the question itself.
+        await (await offered).dismiss()
         await expect(fresh.getByLabel('Workflow name')).toHaveValue('Golden hour')
         packed[reference.model][30] ^= 1
         await fresh.locator('input[type=file]').setInputFiles({
