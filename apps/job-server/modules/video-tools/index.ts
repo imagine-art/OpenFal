@@ -37,6 +37,14 @@ function source(ctx: RunContext, ref: unknown, name: string, kinds: Media['kind'
   return ['-protocol_whitelist', 'file,pipe', '-f', media.format, '-i', path];
 }
 
+/** Seconds of picture in a file opened by source(), or undefined if the file does not say. */
+async function pictureSeconds(ctx: RunContext, input: string[]): Promise<number | undefined> {
+  const show = ['-v', 'error', ...input, '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0'];
+  const seconds = Number.parseFloat(await exec('ffprobe', show, { signal: ctx.signal, timeoutMs: 60_000 }).catch(() => ''));
+  if (ctx.signal?.aborted) throw new Error('Cancelled');
+  return seconds > 0 ? seconds : undefined;
+}
+
 async function ffmpeg(ctx: RunContext, args: string[], outName: string) {
   const out = join(ctx.workDir, outName);
   await exec('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...args, out], { signal: ctx.signal, timeoutMs: 600_000 });
@@ -108,18 +116,23 @@ const videoTools: Module = {
         video: { type: 'file', required: true, description: 'MP4, MOV or WebM' },
         audio: { type: 'file', required: true, description: 'WAV, MP3 or M4A' },
       },
-      run: (input, ctx) =>
-        ffmpeg(
+      async run(input, ctx) {
+        const video = source(ctx, input.video, 'video', ['video']);
+        const audio = source(ctx, input.audio, 'audio', ['audio']);
+        const seconds = await pictureSeconds(ctx, video);
+        return ffmpeg(
           ctx,
           [
-            ...source(ctx, input.video, 'video', ['video']),
-            ...source(ctx, input.audio, 'audio', ['audio']),
+            ...video, ...audio,
             '-map', '0:v:0', '-map', '1:a:0',
-            // Silence pads short audio; -shortest then stops at the end of the video.
-            '-af', 'apad', '-shortest', ...H264, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:a', 'aac',
+            // Silence pads short audio; -shortest then stops at the end of the video. On its own it can
+            // leave a fraction of a second of extra sound, so the length is also set when it is known.
+            '-af', 'apad', '-shortest', ...(seconds ? ['-t', String(seconds)] : []),
+            ...H264, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:a', 'aac',
           ],
           'video.mp4',
-        ),
+        );
+      },
     });
   },
 };
