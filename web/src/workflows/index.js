@@ -45,6 +45,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   const requests = new Map()
   const memory = workflowProgress(registry, cache, requests)
   let completed, revision = 0, pendingView, lastWidth, lastHeight
+  // The saved workflow on this board. Saving a new board must not replace another one.
+  let opened = {}
   const identity = (graph) => JSON.stringify([graph.nodes.map(({ x, y, ...n }) => n), graph.edges])
   const previews = new Map()
   function release(id) {
@@ -509,6 +511,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const savedView = undo ? view() : raw.view
     for (const id of previews.keys()) release(id)
     if (!undo) {
+      opened = {}
       references = storedReferences
       memory.reset()
       $('[data-clear-progress]').hidden = true
@@ -607,6 +610,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const session = raw.session && await readRun(raw.session)
     if (opening !== revision || run.disabled) return
     load(raw, false, session?.references)
+    opened.name = raw.name
     edits.reset(session?.journal)
     const graph = snapshot()
     const ticket = revision
@@ -654,7 +658,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     }
   })
   $('[data-save]').onclick = guard(async () => {
-    const graph = snapshot()
+    let graph = snapshot()
+    const target = opened
     const ticket = revision
     const journal = edits.journal()
     const savedView = view()
@@ -671,9 +676,17 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         steps = []
       }
       if (ticket !== revision || run.disabled) return
-      await saveWorkflow(graph, savedView, journal || inputs.size ? { journal, references: inputs } : null)
+      const saved = await saveWorkflow(
+        graph, savedView, journal || inputs.size ? { journal, references: inputs } : null, target.name)
+      target.name = saved.name
       refresh()
       if (ticket !== revision || run.disabled || root.hidden) return
+      const taken = saved.name !== graph.name && graph.name
+      if (taken) {
+        graph = { ...graph, name: saved.name }
+        title.value = saved.name
+        edits.reset(saved.journal)
+      }
       references = inputs
       history.replaceState(null, '', '#workflows/saved-' + encodeURIComponent(graph.name))
       const ids = new Set(steps.map((s) => s.node.id))
@@ -682,7 +695,9 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         await memory.replace(graph, reusable(steps), true)
         if (ticket !== revision || run.disabled) return
         $('[data-clear-progress]').hidden = false
-        note('Saved in this browser · ' + graph.name +
+        note((taken
+          ? 'Saved as ' + graph.name + '. Your other workflow named ' + taken + ' is unchanged.'
+          : 'Saved in this browser · ' + graph.name) +
           (inputs.size ? ' · Includes a copy of your input pictures.' : '') + ' · Completed steps will be kept here.')
       } catch {
         note('Saved the workflow only. Free browser storage or save a ZIP to keep your results.')
@@ -705,12 +720,13 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       const session = await readRun(copy.session)
       if (session?.cache) await saveWorkflow(copy, copy.view, {
         journal: session.journal, references: session.references,
-      })
+      }, copy.name)
     }
     if (ticket !== revision || run.disabled) return
     await memory.clear()
     if (ticket !== revision || run.disabled) return
     load({ ...graph, view: savedView }, false, references)
+    opened.name = graph.name
     edits.reset(journal)
     note('Cleared results. Save again to keep future steps.')
   })

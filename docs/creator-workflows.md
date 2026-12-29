@@ -69,7 +69,7 @@ See [the workflow screen guide](workflow-board/README.md) for template screensho
 
 **Run workflow** executes the graph. **Run changes** uses cached outputs from the current session where inputs and upstream nodes have stayed the same. Changing a downstream color grade can reuse a paid image. Saved images and local endpoints refresh on each run because their underlying data can change. Review the pending paid steps before confirming. A failed step blocks dependent nodes. Independent branches can still finish. Stop does not revoke a job already sent.
 
-**Save** keeps settings in this browser. **Keep in Assets** saves a result without leaving the board. **Edit result** opens it in Image tools. **Export** downloads a JSON preset with the graph and settings. Reconnect local assets, endpoint names and checkpoints on a different computer. Imported data cannot supply executable node markup. This editor has its own v1 graph format. The [hosted editor](https://fal.ai/workflows) requires account access for comparison.
+**Save** keeps settings in this browser and updates the workflow you have open. If another saved workflow has the same name, the new one is saved as a numbered copy. **Keep in Assets** saves a result without leaving the board. **Edit result** opens it in Image tools. **Export** downloads a JSON preset with the graph and settings. Reconnect local assets, endpoint names and checkpoints on a different computer. Imported data cannot supply executable node markup. This editor has its own v1 graph format. The [hosted editor](https://fal.ai/workflows) requires account access for comparison.
 
 ### Move a project to another computer
 

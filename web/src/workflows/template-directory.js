@@ -1,4 +1,5 @@
 import { kinds, template, readGraph } from './graph.js'
+import { copyName } from './saved.js'
 
 const items = [
   [
@@ -88,10 +89,7 @@ export function copies() {
 export function keepCopy(source) {
   const all = copies()
   const graph = readGraph(source)
-  let n = 1
-  do {
-    graph.name = source.name.slice(0, 56) + ' · Copy ' + n++
-  } while (all.some((g) => g.name === graph.name))
+  graph.name = copyName(source.name, all)
   localStorage.setItem(collectionKey, JSON.stringify([graph, ...all]))
   return graph.name
 }
