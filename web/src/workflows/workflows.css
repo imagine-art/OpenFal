@@ -526,3 +526,22 @@
 #workflows .drawflow_content_node [data-original][hidden] {
   display: none;
 }
+
+#workflows .wf-run-preview {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  color: CanvasText;
+  background: Canvas;
+  border: 1px solid GrayText;
+  border-radius: 12px;
+  padding: 20px;
+  box-sizing: border-box;
+  h2 { margin-top: 0; }
+  ol { padding-inline-start: 24px; }
+  li { margin-block: 10px; overflow-wrap: anywhere; }
+  li button { display: block; text-align: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  li span { display: block; font-size: .85em; margin-block: 5px; }
+  p:empty { display: none; }
+  &::backdrop { background: #0006; }
+}
