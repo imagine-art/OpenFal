@@ -245,6 +245,9 @@ export function mountQueue(root, { operations, output, showModel }) {
           </div>
           ${live ? html`<details open><summary>Provider stream · up to 5 seconds</summary><pre>${live}</pre></details>` : nothing}
           ${log ? events(log) : nothing} ${warning ? html`<p role="alert">${warning}</p>` : nothing}
+          ${media === undefined && box.childElementCount
+            ? html`<p>Showing the last result loaded for this request. Its file links may have expired.</p>`
+            : nothing}
           ${
             details
               ? html`<details>
@@ -315,6 +318,8 @@ export function mountQueue(root, { operations, output, showModel }) {
     async function poll() {
       if (busy) return
       clearTimeout(timer)
+      // Keep the prior preview available, but only report a new result after a successful read.
+      media = details = undefined
       if (!operations.ready(endpoint)) {
         paused = true
         label = 'Reconnect to resume checking.'
@@ -334,8 +339,10 @@ export function mountQueue(root, { operations, output, showModel }) {
         details = JSON.stringify(state.data, null, 2)
         await save(state.label)
         if (state.complete) {
-          media = await operations.result(endpoint, id)
-          output(media, box)
+          const result = await operations.result(endpoint, id)
+          if (result == null) throw Error('Missing result')
+          output(result, box)
+          media = result
           details = JSON.stringify(
             media,
             (_key, value) =>

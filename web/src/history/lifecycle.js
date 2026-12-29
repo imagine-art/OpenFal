@@ -42,6 +42,8 @@ export function requestPage(rows, active, { term = '', state = '', page = 0, lim
   return { count, pages, current, items: filtered.slice(current * limit, (current + 1) * limit) }
 }
 export function queueError(error) {
+  if (error?.message === 'Missing result')
+    return { label: 'The provider reported completion without a result. Resume checks or review the request before running again.' }
   if (/HTTP 422/.test(error?.message || ''))
     return { state: 'failed', label: 'The model rejected the input. Review its settings before running again.' }
   if (/HTTP (401|403)/.test(error?.message || ''))

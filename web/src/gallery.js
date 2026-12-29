@@ -64,12 +64,13 @@ function rememberDraft(id, data) {
 }
 const successes = new Map()
 function showSuccess(endpoint, requestId, result, right) {
+  const previous = successes.get(endpoint)
   successes.delete(endpoint)
   if (successes.size >= 4) successes.delete(successes.keys().next().value)
   successes.set(endpoint, { requestId, result })
   if (!right) return
   const preview = right.querySelector('#remoteOutput')
-  if (preview.dataset.result !== requestId) output(result, preview)
+  if (preview.dataset.result !== requestId || previous?.result !== result) output(result, preview)
   preview.dataset.result = requestId
   right.querySelector('.last-success').hidden = true
 }
@@ -262,8 +263,9 @@ export async function detail(encoded, tab) {
   try {
     const id = decodeURIComponent(encoded || '')
     active = id
-    const [model, allModels] = await Promise.all([schemaSource.load(id), directory.index().catch(() => [])])
+    const [model, index] = await Promise.all([schemaSource.load(id), directory.index().catch(() => null)])
     if (root.ticket !== ticket) return
+    const allModels = index ?? Array.from(models.values())
     const { url, input: schema, examples = [] } = model
     const info = reference.describe(id)
     const indexed = allModels.find((r) => r.id === id)
@@ -378,7 +380,16 @@ export async function detail(encoded, tab) {
       )
     }
     const body = $('#remoteBody')
+<<<<<<< HEAD
     if (usage === 'Unclassified') {
+=======
+    if (!index) {
+      const note = text('div', 'The full catalog could not load. Showing saved model choices. Reopen this page to retry.', 'field-status')
+      note.setAttribute('role', 'status')
+      body.before(note)
+    }
+    if (kind === 'unspecified') {
+>>>>>>> 944b6cf (Identify stale previews and missing results when refreshing model requests)
       body.before(text('div', 'Unclassified model. Check the provider’s supported operations and fees before sending any files. Sandbox comparison is unavailable.', 'field-status'))
     }
     if (model.bundled) {
@@ -722,6 +733,7 @@ export async function detail(encoded, tab) {
           directRead = new AbortController()
           stop.hidden = false
           const result = await operations.run(id, input, directRead.signal)
+          if (result?.data == null) throw Error('The provider returned no result. Check request history before paying again.')
           status.textContent = 'Completed · ' + (result.requestId || 'Direct') +
             (result.billableUnits != null ? ' · ' + result.billableUnits + ' billable units' : '')
           right.querySelector('#remoteJSON').textContent = JSON.stringify(result.data, null, 2)
