@@ -5,8 +5,8 @@
 Trim a recording in your browser. Use mono or stereo audio up to 64 MiB and 15 minutes in a format your browser can decode.
 
 1. Select **Open audio** or **Open voice sample**.
-2. Drag the waveform handles or enter **Start** and **End** times in seconds. Use **Play selection** to check the cut.
-3. Adjust **Export dB** and optionally enable **Fade on export**. Playback uses the original audio.
-4. Select **Download WAV** before leaving the editor. **All** restores the full selection.
+2. Drag the waveform handles or enter **Start** and **End** times in seconds. **Zoom in** helps with short cuts. **All** restores the full selection.
+3. Adjust **Export dB** and optionally enable **Fade both ends**. Choose **Play selection** to hear the edits, then **Download WAV** to export the cut. Use **Undo** and **Redo** to compare versions.
+4. Choose **Save project** to keep the recording and edits in this browser. Select a saved version and choose **Reopen** to continue.
 
-**Selection to Whisper** opens a hosted transcription form with the selected audio. Review the clip and [provider costs](../provider-keys.md) before submitting.
+**Send to Whisper** opens a transcription form with the edited selection (up to 10 MiB). **Music and effects** can generate a new take. Both use a [paid provider key](../provider-keys.md). Save your current project before generating.
