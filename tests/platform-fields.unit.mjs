@@ -39,7 +39,7 @@ test('keep numbers, filters, multi-value fields and optional fields distinct', (
 })
 
 test('the client covers every platform method and path in the operation checklist', async () => {
-  const doc = await readFile(new URL('../docs/reuse-sources.md', import.meta.url), 'utf8')
+  const doc = await readFile(new URL('../docs/api.md', import.meta.url), 'utf8')
   const section = doc.split('### api.fal.ai/v1')[1].split('\n## ')[0]
   const pairs = [...section.matchAll(/^\| `([^`]+)` \| (.+?) \|$/gm)].flatMap(([, path, methods]) =>
     methods.replace(' (deprecated)', '').split(', ').map(method => method + ' ' + path),

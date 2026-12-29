@@ -15,7 +15,7 @@ test('release instructions link to local files, runner contracts, credits and th
     assert(info.isDirectory() || info.size > 0, 'Empty README target ' + file)
     links.add(file)
   }
-  for (const file of ['docs/runner-modules.md', 'docs/operator.md', 'docs/local-screen-check.md',
+  for (const file of ['docs/runner-modules.md', 'docs/operator.md', 'docs/screen-guide.md',
     'LICENSE', 'web/public/third-party-notices.txt']) {
     assert(links.has(file), 'Missing README link to ' + file)
   }
@@ -54,7 +54,7 @@ test('the operator table covers every console destination and serving notices sh
 })
 
 test('the route table, offline guide and published screen counts agree', async () => {
-  const table = await text('docs/local-screen-check.md')
+  const table = await text('docs/screen-guide.md')
   const routes = Array.from(table.matchAll(/^\| `(#[^`]+)` \|/gm), m => m[1])
   const guide = JSON.parse((await text('docs/screens/guide-data.js')).replace(/^globalThis\.screenGuide = /, ''))
   assert(routes.includes('#home'))

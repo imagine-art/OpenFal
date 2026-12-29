@@ -16,7 +16,7 @@ test('screens have no empty controls, excluded links or silent error handlers', 
   const rules = [
     /coming soon|under construction|demo only|simulated (?:result|progress)|fake progress/i,
     /href\s*=\s*["'](?:#?["']|javascript:)/i,
-    /#(?:rates|infrastructure|pricing|enterprise-hub|catalog-guide)\b|#models\/(?:lab|collection)=/,
+    /#(?:infrastructure|pricing|enterprise-hub|catalog-guide)\b|#models\/(?:lab|collection)=/,
     /(?:@click|onclick)\s*=\s*(?:\$\{)?\s*\([^)]*\)\s*=>\s*(?:\{\s*\}|null\b)/,
     /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\)\s*=>\s*\{\s*\}\s*\)/,
     /(?:progress|percent)\s*(?:\+\+|\+=|=.{0,45}Math\.random)/i,
@@ -27,6 +27,9 @@ test('screens have no empty controls, excluded links or silent error handlers', 
       if (hit) findings.push(file + ':' + code.slice(0, hit.index).split('\n').length + ' ' + hit[0])
     }
   assert.deepEqual(findings, [])
+  assert.match(screens.get('src/public-router.js'), /rates: 'Models and rates'/)
+  assert.match(screens.get('src/rates/index.js'), /export function mountRates\b/)
+  assert.match(screens.get('index.html'), /href="#rates"/)
   const js = scripts.map(file => screens.get(file)).join('\n')
   for (const [, id] of screens.get('index.html').matchAll(/<button\b[^>]*\bid="([^"]+)"/g))
     assert.ok(js.includes('#' + id), 'Unreferenced button #' + id)

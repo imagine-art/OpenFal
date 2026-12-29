@@ -109,3 +109,83 @@ To check an existing request, substitute your endpoint and request ID in this bo
 - [Versioned workflows](workflow-versions.md) support schema inspection and execution at `/workflows/{name}/{revision}`.
 - [Paired images](templates/README.md) support queued and streaming runs under `/templates/pair/`.
 - The [runner guide](../runtime/README.md) covers ComfyUI checks, upscaling, video, prompt assistance and media jobs. The [request handler](../runtime/server.mjs) lists available routes.
+
+## Hosted operations
+
+The [Hosted API panel](operator.md#hosted-api) sends these requests through the paired runner. Review the method and account permissions before submitting a change.
+
+### api.fal.ai/v1
+
+[Official schema](https://fal.ai/docs/api-reference/platform-apis/openapi/v1.json) · 90 operations on 69 paths
+
+| Relative path | Methods |
+|---|---|
+| `/models/insights` | GET |
+| `/models` | GET |
+| `/models/pricing` | GET |
+| `/models/pricing/estimate` | POST |
+| `/models/usage` | GET |
+| `/models/analytics` | GET |
+| `/models/billing-events` | GET |
+| `/models/requests/{request_id}/payloads` | DELETE |
+| `/models/requests/by-endpoint` | GET |
+| `/models/requests/search` | GET |
+| `/workflows` | GET, POST |
+| `/workflows/{username}/{workflow_name}` | GET |
+| `/assets` | GET |
+| `/assets/collections` | GET, POST |
+| `/assets/collections/{collection_id}` | GET, PATCH, DELETE |
+| `/assets/collections/{collection_id}/hierarchy` | GET |
+| `/assets/collections/{collection_id}/favorite` | POST |
+| `/assets/collections/{collection_id}/unfavorite` | POST |
+| `/assets/collections/{collection_id}/move` | POST |
+| `/assets/collections/{collection_id}/assets` | GET, POST, DELETE |
+| `/assets/characters` | GET, POST |
+| `/assets/characters/{character_id}` | PATCH, GET, DELETE |
+| `/assets/characters/{character_id}/favorite` | POST |
+| `/assets/characters/{character_id}/unfavorite` | POST |
+| `/assets/entities` | GET, POST |
+| `/assets/entities/{entity_id}` | GET, PATCH, DELETE |
+| `/assets/tags` | GET, POST, PUT |
+| `/assets/tags/{tag_id}` | PATCH, DELETE |
+| `/assets/uploads` | POST |
+| `/assets/{asset_id}` | GET |
+| `/assets/{asset_id}/lineage` | GET |
+| `/assets/favorite` | POST |
+| `/assets/unfavorite` | POST |
+| `/assets/{asset_id}/tags` | GET |
+| `/assets/tags/{tag_id}/assign` | POST, DELETE |
+| `/storage/files/acl` | GET, PUT |
+| `/storage/files/sign` | POST |
+| `/storage/settings` | GET, PUT |
+| `/serverless/analytics` | GET |
+| `/serverless/apps` | GET |
+| `/serverless/apps/{owner}/{name}/queue` | GET, DELETE |
+| `/serverless/apps/{owner}/{name}/runners/history` | GET |
+| `/serverless/apps/{owner}/{name}/events` | GET |
+| `/serverless/apps/{owner}/{name}/revisions` | GET |
+| `/serverless/files/list` | GET |
+| `/serverless/files/list/{dir}` | GET |
+| `/serverless/files/file/{file}` | GET |
+| `/serverless/files/file/url/{file}` | POST |
+| `/serverless/files/file/local/{target_path}` | POST |
+| `/serverless/metrics` | GET |
+| `/serverless/logs/history` | POST |
+| `/serverless/logs/stream` | POST |
+| `/serverless/requests/by-endpoint` | GET |
+| `/serverless/usage` | GET |
+| `/compute/metrics` | GET |
+| `/compute/instances` | GET |
+| `/compute/instances/{id}` | GET, DELETE |
+| `/keys` | GET, POST |
+| `/keys/{key_id}/revoke` | POST |
+| `/keys/{key_id}` | DELETE (deprecated) |
+| `/account/billing` | GET |
+| `/account/focus` | GET |
+| `/account/model-access-controls` | GET |
+| `/organization/audit-events` | GET |
+| `/organization/billing-events` | GET |
+| `/organization/focus` | GET |
+| `/organization/teams` | GET |
+| `/organization/usage` | GET |
+| `/meta` | GET |
