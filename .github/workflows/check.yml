@@ -1,0 +1,66 @@
+name: Studio checks
+on:
+  push:
+    branches: [next]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            runtime/package-lock.json
+      - name: Install locked dependencies
+        id: install
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix runtime --ignore-scripts
+          sha256sum node_modules/@playcanvas/splat-transform/lib/webp.wasm
+      - name: Type check studio sources
+        run: npm exec --yes --package=typescript@5.9.3 -- tsc --project tsconfig.json
+      - name: Studio unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node --test tests/*.unit.mjs
+      - name: Runner unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test --prefix runtime
+      - name: Build studio and offline guide
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          npm run build
+          node docs/build-screen-guide.mjs --site
+      - name: Install Chromium
+        id: chromium
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npx playwright install --with-deps chromium
+      - name: Open desktop and phone screens in one browser
+        id: screens
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
+        env:
+          SCREEN_BROWSER: chromium
+          SCREEN_OUTPUT: test-results/screens
+        run: node docs/check-screens.mjs
+      - name: Save screen captures
+        if: ${{ !cancelled() && steps.screens.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-screens
+          path: test-results/screens/
+          if-no-files-found: error
+          retention-days: 14

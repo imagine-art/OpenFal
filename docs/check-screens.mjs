@@ -1,15 +1,43 @@
 // Capture routes from the screen guide without overwriting published images.
 import { createServer } from 'node:http'
-import { readFileSync, realpathSync, mkdtempSync, statSync, createReadStream } from 'node:fs'
+import { readFileSync, realpathSync, mkdirSync, mkdtempSync, statSync, createReadStream } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { extname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const { chromium } = createRequire(import.meta.url)('playwright-core')
 const root = realpathSync(fileURLToPath(new URL('../dist', import.meta.url)))
-const output = mkdtempSync(join(tmpdir(), 'OpenFal-screens-'))
+const output = process.env.SCREEN_OUTPUT || mkdtempSync(join(tmpdir(), 'OpenFal-screens-'))
+mkdirSync(output, { recursive: true })
 const rows = readFileSync(new URL('screen-guide.md', import.meta.url), 'utf8')
-const inventory = [...rows.matchAll(/^\| `(#[^`]+|#)` \|/gm)].map((m) => m[1])
+// The guide retains historical captures. Exercise the newer screens as well.
+const inventory = [...new Set([
+  ...Array.from(rows.matchAll(/^\| `(#[^`]+|#)` \|/gm), (m) => m[1]),
+  '#templates', '#runners', '#cluster', '#teams', '#platform', '#usage/fleet',
+  '#mesh/splats', '#playground/sprite', '#playground/browser/first', '#rates',
+  '#imagineart', '#imagineart/image', '#imagineart/edit', '#imagineart/video',
+  '#imagineart/avatar', '#imagineart/enhance', '#imagineart/upscale',
+])]
+const destinations = new Set(inventory.map(route => route.split('/')[0]))
+const detailIds = new Set(JSON.parse(readFileSync(join(root, 'model-index.json'))).map(row => row[0]))
+const checked = new Set()
+function checkLink(href, base) {
+  const url = new URL(href, base)
+  if (['blob:', 'data:', 'mailto:'].includes(url.protocol)) return
+  if (!['http:', 'https:'].includes(url.protocol) || !href.trim() || href === '#') throw Error('Invalid link')
+  if (url.origin !== new URL(base).origin) return
+  if (url.pathname !== new URL(base).pathname) {
+    if (!url.pathname.startsWith(prefix)) throw Error('Outside project path')
+    const file = realpathSync(join(root, decodeURIComponent(url.pathname.slice(prefix.length))))
+    if (!file.startsWith(root + sep) || !statSync(file).isFile()) throw Error('Missing file')
+    return
+  }
+  const [route, id] = url.hash.split('/')
+  if (!destinations.has(route)) throw Error('Unknown screen')
+  if (['#tools', '#playground', '#setup', '#mesh', '#speech'].includes(route) && id &&
+      !inventory.includes(url.hash)) throw Error('Unknown tool')
+  if (route === '#detail' && !detailIds.has(decodeURIComponent(id))) throw Error('Unknown model')
+}
 const routes = process.argv.length > 2 ? process.argv.slice(2) : inventory
 if (!routes.length || routes.some((route) => !inventory.includes(route)))
   throw Error('Use an exact route from the screen table including its # prefix.')
@@ -51,6 +79,8 @@ const ready = {
   '#setup/manual': '#modelChoices #manualChoice[aria-pressed=true]',
   '#audio': '.mf [data-export]',
   '#mesh': '.mf-board canvas',
+  '#mesh/splats': '.mf [data-example]',
+  '#templates': '#public-pages h1',
   '#colab': '#colab form',
   '#explore': '#explore #collections .catalog-card',
   '#models/lab=all': '#models .labs-index .lab-links a',
@@ -63,6 +93,7 @@ const ready = {
 }
 function selectorFor(route, width) {
   if (ready[route]) return ready[route]
+  if (route.startsWith('#imagineart') || route === '#playground/imagineart') return '#imagineart [data-picker] select'
   if (route.startsWith('#speech')) return '.mf textarea'
   if (route.startsWith('#tools')) return '#free-tools h1'
   if (route.startsWith('#models/collection='))
@@ -95,6 +126,17 @@ try {
   const base = 'http://127.0.0.1:' + server.address().port + prefix
   const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce' })
   const issues = []
+  // Exercise the bundled catalog without contacting any provider. Reject remote
+  // fetches at the API boundary so intentional offline use generates no HTTP errors.
+  await context.addInitScript(() => {
+    const fetchLocal = window.fetch.bind(window)
+    window.fetch = (input, options) => {
+      const url = new URL(input instanceof Request ? input.url : input, document.baseURI)
+      if (/^https?:$/.test(url.protocol) && url.origin !== location.origin)
+        return Promise.reject(new TypeError('Offline screen scan'))
+      return fetchLocal(input, options)
+    }
+  })
   let blocked = 0
   // Keep provider thumbnails and remote example prompts out of the distributed guide.
   // The three model pages in this inventory have local schema fallbacks.
@@ -106,6 +148,10 @@ try {
   })
   for (const route of routes) {
     const page = await context.newPage()
+    page.on('crash', () => issues.push([route, 'Browser tab crashed']))
+    page.on('console', message => {
+      if (message.type() === 'error') issues.push([route, message.text().slice(0, 350)])
+    })
     page.on('pageerror', (e) => issues.push([route, e.message]))
     page.on('response', (r) => {
       if (r.status() >= 400 || !r.url().startsWith(base))
@@ -177,16 +223,27 @@ try {
           }),
         )
         return {
-          text: document.body.innerText.trim().slice(0, 250),
+          text: document.querySelector('body > dialog[open], main > section:not([hidden])')?.innerText.trim(),
+          links: [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')),
           hash: location.hash,
           width: document.documentElement.scrollWidth,
           broken,
         }
       })
-      if (result.hash !== route) issues.push([route, width, 'Unexpected route', result.hash])
+      for (const href of result.links) {
+        if (checked.has(href)) continue
+        checked.add(href)
+        try {
+          checkLink(href, base)
+        } catch (error) {
+          issues.push([route, width, error.message, href.slice(0, 150)])
+        }
+      }
+      const expected = route === '#playground/imagineart' ? '#imagineart' : route
+      if (result.hash !== expected) issues.push([route, width, 'Unexpected route', result.hash])
       if (
         !result.text ||
-        /This page (stopped working|does not exist)|This screen could not load/i.test(result.text)
+        /This page (stopped working|does not exist|could not load)|This screen could not load/i.test(result.text)
       )
         issues.push([route, width, 'Check rendering'])
       if (result.width > width + 1) issues.push([route, width, 'Horizontal overflow', result.width])
@@ -207,7 +264,7 @@ try {
   console.log('Blocked ' + blocked + ' requests outside the local read-only site.')
   console.log(routes.length + ' routes at 1440 and 390 pixels. Captures in ' + output)
   if (issues.length) {
-    console.error(issues)
+    for (const issue of issues) console.error(...issue)
     process.exitCode = 1
   }
 } finally {
