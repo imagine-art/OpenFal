@@ -147,6 +147,15 @@ const runner = createRecorder(rawRunner, renderPostcard, (message) => {
   warning.querySelector('span').textContent = message
   warning.hidden = false
 })
+// Keep the active tool and its draft mounted while setup is open. Direct
+// bookmarks and links opened in another tab still use the setup routes.
+document.querySelector('main').addEventListener('click', (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const setup = event.target.closest('a[href="#setup"], a[href="#setup/manual"]')
+  if (!setup || setup.target) return
+  event.preventDefault()
+  runner.open(setup.hash === '#setup/manual')
+})
 const sprite = () => provider === 'sprite'
 const browser = () => provider === 'browser' || sprite()
 let drawing

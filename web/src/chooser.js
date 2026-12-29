@@ -55,6 +55,7 @@ export function setupChooser($, install) {
     preferred
   function requestedService() {
     const [route, id = $('#playground').dataset.engine] = location.hash.split('/')
+    if (route === '#imagineart') return 'imagineart'
     return route === '#playground' && Object.hasOwn(providers, id) ? id : null
   }
   function providerChoices() {
