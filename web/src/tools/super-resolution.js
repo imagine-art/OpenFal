@@ -19,7 +19,8 @@ async function initialize() {
   }
   const model = await ort.InferenceSession.create(
     new URL('./models/super-resolution-10.onnx', location.href).href,
-    { executionProviders: ['wasm'] },
+    // This older export lists its weights as inputs. Report errors, not that notice.
+    { executionProviders: ['wasm'], logSeverityLevel: 3 },
   )
   return { model, Tensor: ort.Tensor }
 }
