@@ -11,12 +11,29 @@ const json = path => JSON.parse(read(path))
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const digest = (path, bytes) => sha256(/^web\/.*\.(?:js|svg)$/.test(path) ? bytes.toString().replaceAll('\r\n', '\n') : bytes)
 const prefix = 'web/public/'
+const paint = 'vendor/minipaint/browser/'
+const webp = 'node_modules/@playcanvas/splat-transform/lib/webp.wasm'
 const permitted = new Set([
   'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'Unlicense', 'CC0-1.0', 'OFL-1.1', 'Zlib',
+])
+// These reviews apply only to the locked npm archives. The unmodified MPL
+// source and license ship by reference and in splat/LICENSE.txt respectively.
+const reviewedPackages = new Map([
+  ['node_modules/mediabunny', ['1.66.5', 'MPL-2.0', 'sha512-g2H+TdA0cKszM4ZKae9JszxWKLUpmte1Je/F9TY5Et0uO9a6k82V7HGrI3X9RT6ILFOK3Vi2nB9SjifWn5yyPw==']],
+  ['node_modules/tar', ['8.2.3', 'BlueOak-1.0.0', 'sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==']],
+  ['node_modules/@playcanvas/splat-transform', ['3.13.1', 'MIT', 'sha512-jnFLBzm8qA4EHPc7H/uQl1FSIGZQJc6xpcFzrhq6y7BnImQzvwKeuMTy1vWaxAnhbnqck8MwYqH2dn2CKVyQ/g==']],
 ])
 const copies = [
   { path: 'vendor/cog', license: 'Apache-2.0', repo: 'replicate/cog', commit: '97710e12d81ad2db86fd570cdd1736f4a99a9764' },
   { path: 'runtime/control/training/vendor/ai-toolkit', license: 'MIT', repo: 'ostris/ai-toolkit', commit: '0f955ad8f92bad6edab81dc33e7e7cdd942aaa4e' },
+  { path: 'vendor/minipaint', license: 'MIT', repo: 'viliusle/miniPaint', commit: 'e5aa8781fd2f9cb043ab9541ca60b6dfdea48eab' },
+  { path: 'vendor/omniclip', license: 'MIT', repo: 'omni-media/omniclip', commit: 'a595e91d568887450f36789c15e99276222afda1' },
+  { path: 'vendor/supersplat', license: 'MIT', repo: 'playcanvas/supersplat', commit: 'ad944eb8aca6eb0eff8c8e9f0e1848b269761b13' },
+]
+
+const filmLicenses = [
+  'LICENSE', 's/context/controllers/compositor/lib/license.md',
+  ...['carbon-icons', 'gravity-ui', 'material-design-icons', 'remix-icon'].map(name => 's/icons/' + name + '/LICENSE.md'),
 ]
 
 function* paths(dir) {
@@ -60,6 +77,8 @@ function reviewedFiles() {
   record('docs/real-runs/story.mp4', json('docs/real-runs/story.json').sha256)
   for (const [path, expected] of files)
     if (digest(path, read(path)) !== expected) throw Error('Review the changed source and license for ' + path)
+  // The WebP encoder is copied verbatim from the reviewed splat-transform archive.
+  record(webp, sha256(read(webp)))
   return files
 }
 
@@ -72,7 +91,9 @@ function dependencies(dir) {
       const alias = path.split('node_modules/').at(-1)
       const name = entry.name || alias
       const direct = path === 'node_modules/' + alias && Object.hasOwn(packages[''].dependencies, alias)
-      if (!permitted.has(license) || !integrity || !version || /espeak|^@ffmpeg\//i.test(name))
+      const pin = reviewedPackages.get(dir + path)
+      const approved = pin ? name === alias && version === pin[0] && license === pin[1] && integrity === pin[2] : permitted.has(license)
+      if (!approved || !integrity || !version || /espeak|^@ffmpeg\//i.test(name))
         throw Error('Review ' + dir + path + ' (' + license + ') before distributing it')
       return { path: dir + path, name, version, direct, license, integrity, resolved, optional: !!entry.optional }
     })
@@ -95,6 +116,8 @@ function includeSources(files) {
     'web/src/on-device/english.ts', 'web/src/on-device/kokoro.ts', 'web/src/on-device/model-runtime.js',
     'web/src/on-device/files.ts', 'web/src/tools/subject-worker.js', 'web/src/tools/media-export.js',
     'web/src/catalog.json', 'web/src/models/slides.json',
+    'web/editor-assets.js', 'web/src/console/editor.js', 'web/src/tools/omniclip.js',
+    'web/src/media/splat.js', 'web/src/media/model-viewer.js', 'vendor/model-viewer/UPSTREAM.md',
   ]) include(path)
   for (const dir of ['', 'adapters/', 'control/', 'control/hooks/', 'control/training/', 'sdk/', 'workflows/']) {
     for (const name of readdirSync(join(root, 'runtime', dir)))
@@ -113,7 +136,15 @@ function includeSources(files) {
       throw Error('Review the pinned source for ' + path)
     if (!read(path + '/LICENSE').length) throw Error('Missing license in ' + path)
     for (const file of paths(path + '/')) {
-      if (!/\.(?:py|patch|ya?ml|txt|md|json)$|\/(?:LICENSE|NOTICE)$/.test(file))
+      if (file.startsWith(paint)) {
+        if (!files.has(file)) throw Error('Review the new image editor file ' + file)
+        continue
+      }
+      const editorSource = /^vendor\/omniclip\/s\/.+\.ts$/.test(file) ||
+        /^vendor\/supersplat\/(?:[^/]+\.js|src\/.+\.(?:ts|scss|svg))$/.test(file) ||
+        /^vendor\/supersplat\/LICENSE\.(?:emscripten|libwebp|zlib|zstd)$/.test(file) ||
+        /^vendor\/(?:minipaint|supersplat)\/\.gitignore$/.test(file)
+      if (!editorSource && !/\.(?:py|patch|ya?ml|txt|md|json)$|\/(?:LICENSE|NOTICE)$/.test(file))
         throw Error('Review new vendored content before packaging ' + file)
       include(file)
     }
@@ -121,10 +152,24 @@ function includeSources(files) {
 }
 
 function bundledFiles(bundle, files) {
-  const sources = new Map([...files].map(([path, hash]) => [hash, path]))
+  // The frame uses fixed, relative URLs. Match each file by path as well as
+  // bytes, including the workers, license texts and duplicate Inter font.
+  const editor = new Map()
+  const sources = new Map()
+  for (const [path, hash] of files) {
+    if (path.startsWith(paint)) editor.set('image-studio/' + path.slice(paint.length), path)
+    else sources.set(hash, path)
+  }
   const assets = {}
   for (const item of Object.values(bundle)) {
     const { fileName } = item
+    if (fileName.startsWith('image-studio/')) {
+      const path = editor.get(fileName)
+      if (!path || item.type !== 'asset' || sha256(item.source) !== files.get(path))
+        throw Error('Unexpected image editor asset ' + fileName)
+      assets[fileName] = path
+      editor.delete(fileName)
+    }
     if (item.type === 'chunk' || /\.[cm]?js$/i.test(fileName)) {
       // Workers can be assets. Check both forms for a reintroduced speech
       // engine or a precompiled codec embedded in otherwise ordinary JS.
@@ -135,11 +180,17 @@ function bundledFiles(bundle, files) {
       if (item.type === 'chunk' || !/\/(?:vision_wasm_internal|ort-wasm-simd-threaded)-[^/]+\.[cm]?js$/.test(fileName))
         continue
     } else if (/\.(?:css|html|ipynb|json|txt)$/.test(fileName)) continue
+    if (Object.hasOwn(assets, fileName)) continue
     const digest = sha256(item.source)
     const path = sources.get(digest)
     if (!path) throw Error('Record the source and license for bundled asset ' + fileName)
     assets[fileName] = path
   }
+  if (editor.size) throw Error('Missing image editor asset ' + editor.keys().next().value)
+  if (assets['splat/static/lib/webp/webp.wasm'] !== webp) throw Error('Missing SuperSplat WebP encoder')
+  const splat = bundle['splat/LICENSE.txt']
+  if (splat?.type !== 'asset' || !Buffer.from(splat.source).toString().includes('mediabunny 1.66.5'))
+    throw Error('Missing SuperSplat and Mediabunny notices')
   return assets
 }
 
@@ -157,10 +208,13 @@ export const releaseNotices = {
         runtimeDependencies: dependencies('runtime/'),
         copies, bundledAssets, sourceSHA256: Object.fromEntries(files),
         notices: ['third-party-notices.txt', 'models/NOTICE-embedded-media.txt', 'models/NOTICE-ONNX-Runtime.txt',
-          'LICENSE-sandbox.txt', 'licenses/Fuobe-MIT.txt', 'bundled-licenses.json'],
+          'LICENSE-sandbox.txt', 'licenses/Fuobe-MIT.txt', 'bundled-licenses.json', 'LICENSE-model-viewer.txt',
+          'licenses/Omniclip-MIT.txt', 'image-studio/LICENSE', 'image-studio/notices/credits.txt', 'splat/LICENSE.txt'],
       }
       this.emitFile({ type: 'asset', fileName: 'release-inventory.json', source: JSON.stringify(inventory, null, 2) })
       this.emitFile({ type: 'asset', fileName: 'licenses/Fuobe-MIT.txt', source: read('runtime/workflows/LICENSE-Fuobe.txt') })
+      const film = filmLicenses.map(file => 'Omniclip / ' + file + '\n\n' + read('vendor/omniclip/' + file)).join('\n\n')
+      this.emitFile({ type: 'asset', fileName: 'licenses/Omniclip-MIT.txt', source: film })
     },
   },
 }

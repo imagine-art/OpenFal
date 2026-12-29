@@ -49,6 +49,31 @@ It ships no eSpeak engine or phonemizer binary. The video tools use browser
 WebCodecs and container writers. No FFmpeg or x264 build is supplied with
 the browser app. A remote provider's encoder runs under that provider's terms.
 
+Browser editors
+
+The image editor uses miniPaint 5.0.1 (MIT). OpenFal adapted the frame,
+menus and workers for local files and removed remote services. The editor
+includes the AVIF WebAssembly encoder from @jsquash/avif 2.1.1. See
+../image-studio/LICENSE, ../image-studio/notices/credits.txt, the adjacent
+dependency licenses and ../image-studio/toastify/LICENSE.
+https://github.com/viliusle/miniPaint/tree/e5aa8781fd2f9cb043ab9541ca60b6dfdea48eab
+
+The video timeline and compositor adapt Omniclip (MIT) to OpenFal's
+project storage and browser encoders. The editor, alignment helper and
+icon licenses are in ../licenses/Omniclip-MIT.txt.
+https://github.com/omni-media/omniclip/tree/a595e91d568887450f36789c15e99276222afda1
+
+The 3D viewer uses @google/model-viewer 4.4.0 (Apache-2.0).
+See ../LICENSE-model-viewer.txt for the package and dependency notices.
+https://github.com/google/model-viewer/tree/adc877c66f97e1498d8b19a8850976aee3d0197f
+
+The scene editor adapts SuperSplat 3.10.2 (MIT) for local projects. See
+../splat/LICENSE.txt for the editor and dependency notices, including
+the WebP encoder from @playcanvas/splat-transform 3.13.1. The source
+of Mediabunny 1.66.5 (MPL-2.0) is available unmodified at the second link.
+https://github.com/playcanvas/supersplat/tree/ad944eb8aca6eb0eff8c8e9f0e1848b269761b13
+https://github.com/Vanilagy/mediabunny/tree/52ca0157194bad6ae3f2a4238cf7cffaa7b8449a
+
 Browser binaries
 
 The ONNX Runtime target above uses Microsoft's SIMD and threads build options.
