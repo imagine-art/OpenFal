@@ -14,7 +14,7 @@ Watch the lights come on across the river.
 3. Set the frame shape and seconds per line. Add an optional WAV from [Speech](speech.md).
 4. Choose MP4 or WebM and select **Create clip**. Preview and download it before leaving the page. Try WebM if MP4 encoding is unavailable.
 
-Use up to 12 lines of 160 characters each. To replace all sound on an existing clip, choose **Replace a video's soundtrack** and supply a video and WAV, each up to one minute. Name your caption project and choose **Save project** to keep it in this browser. Use **Open project** to resume.
+Use up to 12 lines of 160 characters each. Long captions wrap to fit the frame, including text written without spaces. To replace all sound on an existing clip, choose **Replace a video's soundtrack** and supply a video and WAV, each up to one minute. Name your caption project and choose **Save project** to keep it in this browser. Use **Open project** to resume.
 
 ## Edit on the timeline
 

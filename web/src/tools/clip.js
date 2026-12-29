@@ -1,17 +1,5 @@
+import { linesFor } from './caption-lines.js'
 export const dimensions = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [960, 960] }
-function linesFor(text, ctx, width) {
-  const lines = []
-  let line = ''
-  for (const word of text.split(/\s+/)) {
-    const next = line ? line + ' ' + word : word
-    if (ctx.measureText(next).width > width && line) {
-      lines.push(line)
-      line = word
-    } else line = next
-  }
-  lines.push(line)
-  return lines
-}
 export function draw(ctx, caption, image, t, theme) {
   const { width: w, height: h } = ctx.canvas
   const color = theme === 'Blue' ? '#134fff' : theme === 'Lime' ? '#cdf567' : '#131313'
