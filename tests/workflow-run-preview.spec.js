@@ -1,0 +1,33 @@
+import { test, expect } from '@playwright/test'
+
+for (const width of [390, 1440]) {
+  test('preview shows the dependency plan and cached work without executing at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.route('https://**', route => route.abort())
+    await page.goto('/#workflows')
+    const root = page.locator('#workflows')
+    await root.getByLabel('Open workflow').selectOption('variants')
+    const preview = root.getByRole('button', { name: 'Preview run' })
+    const dialog = page.getByRole('dialog', { name: 'Workflow run preview' })
+    await preview.click()
+    await expect(dialog.getByRole('status')).toHaveText('6 steps · 0 reused · 0 potentially paid')
+    await expect(dialog.getByRole('listitem')).toHaveCount(6)
+    await expect(root.locator('[data-stop]')).toBeHidden()
+    await dialog.getByLabel('Run mode').selectOption('full')
+    await expect(dialog.getByRole('status')).toContainText('0 reused')
+    await dialog.getByRole('button', { name: 'Close preview' }).click()
+    await root.locator('[data-run]').click()
+    await expect(root.getByRole('status')).toContainText('Completed')
+    await preview.click()
+    await expect(dialog.getByRole('status')).toContainText('6 reused')
+    await dialog.getByLabel('Run mode').selectOption('full')
+    await expect(dialog.getByRole('status')).toContainText('0 reused')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await root.getByLabel('Open workflow').selectOption('photo')
+    await preview.click()
+    await expect(dialog).toContainText('Missing image')
+    await expect(dialog).toContainText('Choose an image before running.')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  })
+}

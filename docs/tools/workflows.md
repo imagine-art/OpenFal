@@ -12,3 +12,7 @@ Create square and vertical versions of one image in the browser.
 **Export** saves the graph and settings as JSON. **Save ZIP** includes reference pictures and current outputs. Use **Import** to open either format. Check the prompt and pictures before sharing a ZIP.
 
 Find another starting point in [Workflow templates](templates.md).
+
+## Preview an execution before sending anything
+
+Choose **Preview run** to inspect the steps planned for **Run changes** or a **Full run**. It uses the same dependency order and reuse rules as execution, checks whether local input pictures are still present, and distinguishes reusable results from potentially paid requests or tracked jobs. Select a step to locate it on the board. The preview is read-only and does not send prompts or pictures or reserve credits. Close it, make any changes, and choose Run workflow or Run changes when ready. Provider prices and availability still depend on the confirmation and actual run.

@@ -1,3 +1,4 @@
+import { showRunPreview } from './run-preview.js'
 import { workflowProgress } from './checkpoints.js'
 import { boardControls } from './board.js'
 import { createRunView } from './run-view.js'
@@ -61,7 +62,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     <select aria-label="Open workflow"></select>
     <button data-undo title="Undo (Ctrl or ⌘ Z)">Undo</button><button data-redo title="Redo (Ctrl or ⌘ Shift Z)">Redo</button>
     <button data-save title="Save your workflow and completed steps in this browser">Save</button><button data-clear-progress hidden>Clear saved results</button><button data-versions>Versions</button><button data-hosted>Hosted · key</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
-    <button data-export title="Workflow settings only">Export JSON</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
+    <button data-export title="Workflow settings only">Export JSON</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-preview type="button">Preview run</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
   </div>
   <div class="wf-feedback">
   <div class="wf-meter" hidden><progress aria-label="Workflow progress"></progress><b></b></div>
@@ -971,6 +972,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       replay.disabled =
       saved.disabled =
       title.disabled =
+      $('[data-preview]').disabled =
       $('[data-hosted]').disabled =
       $('[data-versions]').disabled =
       $('[data-save]').disabled =
@@ -1037,6 +1039,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         replay.disabled =
         saved.disabled =
         title.disabled =
+        $('[data-preview]').disabled =
         $('[data-hosted]').disabled =
         $('[data-versions]').disabled =
         $('[data-save]').disabled =
@@ -1060,6 +1063,21 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     if (!root.hidden && !run.disabled && !root.querySelector('.wf-versions'))
       versions(root, { snapshot, runner, registry, load, start: guard(() => start(false)) })
   })
+  $('[data-preview]').onclick = guard(async () => {
+    const graph = snapshot()
+    // Snapshot local assets as well as the graph; do not show an out-of-date plan.
+    const ticket = revision
+    const assets = await savedInputs(graph)
+    if (run.disabled || root.hidden || ticket !== revision || identity(snapshot()) !== identity(graph)) return
+    if (root.querySelector('.wf-run-preview')) return
+    // Match the default model that execution would select, without changing the board.
+    for (const node of graph.nodes) {
+      if (['comfyui', 'localEdit'].includes(node.type) && !node.model && readyName(runner.status))
+        node.model = readyName(runner.status)
+    }
+    showRunPreview(root, { graph, cache, requests, assets,
+      focus: id => inSteps() ? element(id)?.scrollIntoView({ block: 'center' }) : board.focus(id) })
+  })
   run.onclick = guard(() => start(false))
   replay.onclick = guard(() => start(true))
   load(starter())
@@ -1070,6 +1088,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   }).observe(canvas)
   return async (id) => {
     root.querySelector('.wf-versions')?.close()
+    root.querySelector('.wf-run-preview')?.close()
     if (run.disabled) {
       stop.onclick()
       return
