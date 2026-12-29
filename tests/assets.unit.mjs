@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assetName, browse, folderName, parents, byDay } from '../web/src/console/asset-model.js'
+import { activeAssets, assetName, browse, folderName, parents, byDay, trashedAssets } from '../web/src/console/asset-model.js'
 const items = [
   { id: 'a', name: 'First light', tags: 'Snow, blue', folder: 'Winter', at: Date.now(), request: 'r' },
   {
@@ -35,4 +35,7 @@ test('folder aliases, separate words, exact tag matching, lineage, source and da
   assert.equal(byDay(items, 'newest').size, 3)
   assert.equal(byDay(items, 'name').size, 1)
   assert.equal(assetName({ name: 'A:B.png', data: 'data:image/jpeg;base64,AA==' }), 'A-B.jpg')
+  const trashed = { ...items[0], id: 'trash', deletedAt: 123 }
+  assert.deepEqual(activeAssets([...items, trashed]), items)
+  assert.deepEqual(trashedAssets([...items, trashed]), [trashed])
 })

@@ -75,7 +75,9 @@ export function referenceField(host, field, title, change) {
     else {
       try {
         assets = []
-        await db.assets.orderBy('at').reverse().each(({ id, name }) => assets?.push({ id, name }))
+        await db.assets.orderBy('at').reverse().each(({ id, name, deletedAt }) => {
+          if (!deletedAt) assets?.push({ id, name })
+        })
       } catch {
         warning = 'Could not open Assets. Choose a file from this computer.'
       }
@@ -129,7 +131,7 @@ export function referenceField(host, field, title, change) {
         event.target.value = ''
         if (!id) return
         const result = await db.assets.get(id).catch(() => null)
-        if (result) choose([result.data])
+        if (result && !result.deletedAt) choose([result.data])
         else { warning = 'That image is unavailable. Select another.'; draw() }
       }}><option value="">Select from Assets</option>
         ${assets.map(asset => html`<option value=${asset.id}>${asset.name}</option>`)}

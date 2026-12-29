@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit-html'
 import { createElement, Download, Layers, Upload } from 'lucide'
 import { db, download, list, saveAsset } from './store.js'
-import { assetName } from './asset-model.js'
+import { activeAssets, assetName } from './asset-model.js'
 import { fileData } from './file-data.js'
 import { landscape } from '../landscape.js'
 import './editor.css'
@@ -17,7 +17,7 @@ const asDataURL = (blob) => new Promise((resolve, reject) => {
 // The frame owns document state, drawing tools, history, PSD handling and file downloads.
 // Assets holds a render for downstream tools and a separate editable document for this screen.
 export async function editor({ paint, handle, id, note, signal, root }) {
-  const all = await list('assets')
+  const all = activeAssets(await list('assets'))
   if (signal.aborted) return
   const editedAt = item => item.editProject?.at ?? (item.layers ? item.at : 0)
   const latest = all.reduce((a, b) => !a || editedAt(b) > editedAt(a) ? b : a, null)
@@ -68,7 +68,8 @@ export async function editor({ paint, handle, id, note, signal, root }) {
     const name = title()
     signal.throwIfAborted()
     const key = await db.transaction('rw', db.assets, async () => {
-      if (parent && !(await db.assets.get(parent)))
+      const original = parent && (await db.assets.get(parent))
+      if (parent && (!original || original.deletedAt))
         throw Error('The original was removed from Assets. Download the layered file to keep this edit.')
       return saveAsset(data, name, 'Edits', { parent, layers })
     })
@@ -102,7 +103,7 @@ export async function editor({ paint, handle, id, note, signal, root }) {
   }
   const addAsset = action(async () => {
     const asset = await db.assets.get($('[data-source]').value)
-    if (!asset) throw Error('Choose a picture from Assets first.')
+    if (!asset || asset.deletedAt) throw Error('Choose a picture from Assets first.')
     await addLayer(asset.data, asset.name)
   })
   const recover = action(async () => {

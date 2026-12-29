@@ -365,8 +365,8 @@ export function mountWorlds(host, route, savedView, runner) {
   const refresh = async () => {
     // Retain only names and IDs. Original photos and rendered views can be large.
     const rows = []
-    await db.assets.orderBy('at').reverse().each(({ id, name, data, world }) => {
-      if (/^data:image\/(jpeg|png|webp);base64,/.test(data)) rows.push({ id, name, version: world?.version })
+    await db.assets.orderBy('at').reverse().each(({ id, name, data, world, deletedAt }) => {
+      if (!deletedAt && /^data:image\/(jpeg|png|webp);base64,/.test(data)) rows.push({ id, name, version: world?.version })
     })
     if (!alive) return
     const group = sources.querySelector('optgroup')
@@ -386,7 +386,8 @@ export function mountWorlds(host, route, savedView, runner) {
     block(true)
     say('Opening panorama…')
     try {
-      const saved = viewId && (await db.assets.get(viewId))?.world
+      const viewAsset = viewId ? await db.assets.get(viewId) : null
+      const saved = viewAsset && !viewAsset.deletedAt ? viewAsset.world : undefined
       if (viewId && saved?.version !== 1) throw Error('That view is unavailable.')
       if (saved) id = saved.source
       if (typeof id !== 'string') throw Error('The original panorama is missing.')
@@ -395,7 +396,10 @@ export function mountWorlds(host, route, savedView, runner) {
         const n = Number(id.slice(7))
         if (!presets[n]) throw Error('That example is unavailable.')
         data = landscape({ prompt: presets[n], seed: 34 + n, width: 1600, height: 800 })
-      } else data = (await db.assets.get(id))?.data
+      } else {
+        const asset = await db.assets.get(id)
+        data = asset && !asset.deletedAt ? asset.data : undefined
+      }
       if (!/^data:image\/(jpeg|png|webp);base64,/.test(data))
         throw Error('The original panorama is missing.')
       const image = new Image()

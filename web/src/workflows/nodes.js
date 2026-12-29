@@ -33,7 +33,10 @@ async function filter(src, style) {
   canvas.height = img.height
   return grade(canvas, img, style)
 }
-export function createNodes({ runner, modules, overrides = {}, findAsset = (id) => db.assets.get(id) }) {
+export function createNodes({ runner, modules, overrides = {}, findAsset = async (id) => {
+  const row = await db.assets.get(id)
+  return row && !row.deletedAt ? row : undefined
+} }) {
   const base = comparisonEngine({ runner, ...modules, cancelSubmitted: true })
   const engine = {
     prepare: base.prepare,

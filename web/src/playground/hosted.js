@@ -79,8 +79,8 @@ export function hostedControls(root, runner, resume, update) {
       const ticket = view
       const rows = []
       try {
-        await db.assets.orderBy('at').reverse().limit(12).each(({ id, name, folder }) => {
-          rows.push({ id, name, folder })
+        await db.assets.orderBy('at').reverse().each(({ id, name, folder, deletedAt }) => {
+          if (!deletedAt && rows.length < 12) rows.push({ id, name, folder })
         })
       } catch {
         inspection = { message: 'Could not open your library. Choose a file instead.' }
@@ -94,7 +94,7 @@ export function hostedControls(root, runner, resume, update) {
     const ticket = view
     const row = await db.assets.get(asset.id).catch(() => null)
     if (ticket !== view) return
-    if (!row || !/^data:image\/(png|jpeg|webp);base64,/.test(row.data) || row.data.length > 11184840) {
+    if (!row || row.deletedAt || !/^data:image\/(png|jpeg|webp);base64,/.test(row.data) || row.data.length > 11184840) {
       replaceImage()
       problem = 'Choose a saved PNG, JPEG or WebP up to 8 MiB.'
       draw()

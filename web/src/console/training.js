@@ -20,7 +20,7 @@ export async function training({ paint, note, runner, handle, signal, samples, i
   if (draft.mode === 'local') draft.base = 'local'
   if (draft.mode !== 'subject') draft.mode = 'style'
   if (id || !['local', 'ai-toolkit'].includes(draft.base)) draft.base = 'fal'
-  let images = await list('assets')
+  let images = (await list('assets')).filter((a) => !a.deletedAt)
   if (signal.aborted) return
   const previousCount = draft.selected.length
   draft.selected = draft.selected.filter(([key]) => images.some((a) => a.id === key))
@@ -64,7 +64,7 @@ export async function training({ paint, note, runner, handle, signal, samples, i
       const key = await saveAsset(data, file.name, 'Training')
       entries.set(key, file.name.slice(0, 950))
     }
-    images = await list('assets')
+    images = (await list('assets')).filter((a) => !a.deletedAt)
     edit({ selected: [...entries] })
   }
   async function records() {

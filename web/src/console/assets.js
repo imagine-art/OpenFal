@@ -5,7 +5,7 @@ import { db, list, when } from './store.js'
 import { fileData } from './file-data.js'
 import { collectionLinks } from './collection-links.js'
 import { archive } from './image-archive.js'
-import { folderName, assetName, browse, byDay, parents } from './asset-model.js'
+import { folderName, assetName, browse, byDay, parents, activeAssets, trashedAssets } from './asset-model.js'
 import './assets.css'
 
 export async function assets({ paint, handle, id, prefill, runner, signal, note, root }) {
@@ -22,7 +22,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     drawerId = id,
     expiry,
     query = 0
-  const options = { folder: '', sort: 'newest', tags: '', text: '', source: '', every: false }
+  const options = { folder: '', sort: 'newest', tags: '', text: '', source: '', every: false, trash: false }
   const links = collectionLinks({ runner, signal, handle, note }, show)
   const refreshLinks = () => links.refresh().catch(() => note('Reconnect to check active collection links.'))
   window.addEventListener('focus', refreshLinks, { signal })
@@ -59,7 +59,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
   }
   async function display() {
     const previous = focus?.id
-    focus = all.find((row) => row.id === drawerId)
+    focus = all.find((row) => row.id === drawerId && !row.deletedAt)
     if (previous !== focus?.id) {
       const current = ++query
       request = null
@@ -100,9 +100,10 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     next: (rows) => {
       loaded = true
       all = rows
-      const valid = new Set(rows.map((a) => a.id))
+      const visible = rows.filter((a) => (options.trash ? a.deletedAt : !a.deletedAt))
+      const valid = new Set(visible.map((a) => a.id))
       selected = new Set([...selected].filter((key) => valid.has(key)))
-      if (options.folder && !rows.some((a) => a.folder === options.folder)) options.folder = ''
+      if (options.folder && !visible.some((a) => a.folder === options.folder)) options.folder = ''
       display()
     },
     error() {
@@ -161,7 +162,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     const item = focus
     if (
       !confirm(
-        'Delete this picture and revoke its preview and collection links on the connected computer? Saved edits will remain.',
+        'Move this picture to Trash and revoke its preview and collection links on the connected computer? You can restore it from Trash.',
       )
     )
       return
@@ -170,8 +171,49 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
       await refreshLinks()
     } else if (link || item.sharedUntil > Date.now() || item.previewUntil > Date.now())
       throw Error('Reconnect to revoke active links or wait for them to expire.')
-    await db.assets.delete(item.id)
+    const saved = await db.assets.update(item.id, {
+      deletedAt: Date.now(),
+      previewUntil: 0,
+      sharedUntil: 0,
+    })
+    if (!saved) throw Error('This picture was removed in another tab.')
     if (drawerId === item.id) choose(null)
+  }
+  function toggleTrash() {
+    options.trash = !options.trash
+    options.folder = ''
+    selected.clear()
+    selecting = false
+    choose(null)
+    show()
+  }
+  async function restoreSelected() {
+    const ids = [...selected]
+    if (!ids.length) return
+    await db.transaction('rw', db.assets, async () => {
+      const found = await db.assets.bulkGet(ids)
+      if (found.some((x) => !x || !x.deletedAt)) throw Error('A picture has changed or been restored. Select it again.')
+      await db.assets.bulkPut(found.map(({ deletedAt, ...asset }) => asset))
+    })
+    selected.clear()
+    selecting = false
+    note('Restored ' + ids.length + (ids.length === 1 ? ' picture.' : ' pictures.'))
+    show()
+  }
+  async function purgeSelected() {
+    const ids = [...selected]
+    if (!ids.length) return
+    if (!confirm('Delete ' + ids.length + (ids.length === 1 ? ' picture' : ' pictures') + ' permanently? This cannot be undone.'))
+      return
+    await db.transaction('rw', db.assets, async () => {
+      const found = await db.assets.bulkGet(ids)
+      if (found.some((x) => !x || !x.deletedAt)) throw Error('A picture has changed or been restored. Select it again.')
+      await db.assets.bulkDelete(ids)
+    })
+    selected.clear()
+    selecting = false
+    note('Deleted ' + ids.length + (ids.length === 1 ? ' picture' : ' pictures') + ' permanently.')
+    show()
   }
   async function move(event) {
     const target = folderName(new FormData(event.target).get('destination'), all)
@@ -214,14 +256,14 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     show()
   }
   function related(key) {
-    const row = all.find((a) => a.id === key)
+    const row = activeAssets(all).find((a) => a.id === key)
     return row
       ? html`<button type="button" @click=${() => choose(row)}>${row.name}</button>`
       : html`<small>Original removed</small>`
   }
   function detail(item) {
     const source = parents(item),
-      edits = all.filter((a) => parents(a).includes(item.id))
+      edits = activeAssets(all).filter((a) => parents(a).includes(item.id))
     const reusable =
       request?.state === 'completed' &&
       request.input?.prompt &&
@@ -259,7 +301,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
         <button @click=${() => prefill({ provider: 'comfyui', image: item.data, prompt: item.name })}>
           Use as reference
         </button>
-        <button ?disabled=${shareLoading} @click=${handle(remove)}>Delete</button>
+        <button ?disabled=${shareLoading} @click=${handle(remove)}>Move to Trash</button>
       </div>
       <section>
         <h4>Source and edits</h4>
@@ -322,13 +364,18 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
   }
   function show() {
     if (signal.aborted || !loaded || unavailable) return
-    const filtered = browse(all, options)
-    const chosen = all.filter((a) => selected.has(a.id))
-    const folders = [...new Set(all.map((a) => a.folder))].sort()
+    const active = activeAssets(all)
+    const trashed = trashedAssets(all)
+    const pool = options.trash ? trashed : active
+    const filtered = browse(pool, options)
+    const chosen = pool.filter((a) => selected.has(a.id))
+    const folders = [...new Set(pool.map((a) => a.folder))].sort()
+    const activeFolders = [...new Set(active.map((a) => a.folder))].sort()
     paint(
       html`<div class="oa-library">
         <div class="oc-title">
-          <h1>Assets</h1>
+          <h1>${options.trash ? 'Trash' : 'Assets'}</h1>
+          <button @click=${toggleTrash}>${options.trash ? 'Back to Assets' : 'Trash (' + trashed.length + ')'}</button>
           <button
             @click=${() => {
               selecting = !selecting
@@ -338,22 +385,26 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
           >
             ${selecting ? 'Done selecting' : 'Select'}
           </button>
-          <button ?disabled=${!(selecting ? chosen : filtered).length}
-            @click=${handle(() => archive(selecting ? chosen : filtered))}>Download ZIP</button>
-          <a href="#training">Build dataset →</a>
-          <label class="oa-upload"
-            >Upload pictures<input
-              aria-label="Upload assets"
-              type="file"
-              multiple
-              accept="image/png,image/jpeg,image/webp"
-              @change=${handle(upload)}
-          /></label>
+          ${options.trash
+            ? nothing
+            : html`<button ?disabled=${!(selecting ? chosen : filtered).length}
+                @click=${handle(() => archive(selecting ? chosen : filtered))}>Download ZIP</button>
+              <a href="#training">Build dataset →</a>
+              <label class="oa-upload"
+                >Upload pictures<input
+                  aria-label="Upload assets"
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp"
+                  @change=${handle(upload)}
+              /></label>`}
         </div>
-        <p>Pictures are saved on this device. Export them before clearing browser data.</p>
+        ${options.trash
+          ? html`<p>Pictures in Trash are hidden from Assets. Restore them or delete them permanently.</p>`
+          : html`<p>Pictures are saved on this device. Export them before clearing browser data.</p>`}
         ${drawerId && !focus ? html`<p role="status">That picture is unavailable on this device.
           <button @click=${() => choose(null)}>Dismiss</button></p>` : nothing}
-        <datalist id="oa-folders">${folders.map((name) => html`<option value=${name}></option>`)}</datalist>
+        <datalist id="oa-folders">${activeFolders.map((name) => html`<option value=${name}></option>`)}</datalist>
         <div class="oc-actions">
           <input
             type="search"
@@ -403,30 +454,45 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
         </div>
         ${
           selecting
-            ? html`<form class="oc-actions oa-move" @submit=${handle(move)}>
-                <b>${chosen.length} selected</b>
-                <button
-                  type="button"
-                  @click=${() => {
-                    selected = new Set(filtered.map((a) => a.id))
-                    show()
-                  }}
-                >
-                  Select visible
-                </button>
-                <input
-                  placeholder="Folder name"
-                  name="destination"
-                  aria-label="Move to folder"
-                  list="oa-folders"
-                  required
-                  maxlength="80"
-                />
-                <button ?disabled=${!chosen.length}>Move</button>
-              </form>`
+            ? options.trash
+              ? html`<div class="oc-actions oa-move">
+                  <b>${chosen.length} selected</b>
+                  <button
+                    type="button"
+                    @click=${() => {
+                      selected = new Set(filtered.map((a) => a.id))
+                      show()
+                    }}
+                  >
+                    Select visible
+                  </button>
+                  <button type="button" ?disabled=${!chosen.length} @click=${handle(restoreSelected)}>Restore</button>
+                  <button type="button" ?disabled=${!chosen.length} @click=${handle(purgeSelected)}>Delete permanently</button>
+                </div>`
+              : html`<form class="oc-actions oa-move" @submit=${handle(move)}>
+                  <b>${chosen.length} selected</b>
+                  <button
+                    type="button"
+                    @click=${() => {
+                      selected = new Set(filtered.map((a) => a.id))
+                      show()
+                    }}
+                  >
+                    Select visible
+                  </button>
+                  <input
+                    placeholder="Folder name"
+                    name="destination"
+                    aria-label="Move to folder"
+                    list="oa-folders"
+                    required
+                    maxlength="80"
+                  />
+                  <button ?disabled=${!chosen.length}>Move</button>
+                </form>`
             : nothing
         }
-        ${links.controls(selecting, chosen, all)}
+        ${options.trash ? nothing : links.controls(selecting, chosen, active)}
         ${
           filtered.length
             ? [...byDay(filtered, options.sort)].map(
@@ -451,7 +517,13 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
                     </div>`,
               )
             : html`<p class="oc-empty">
-                ${all.length ? 'No matches. Try another folder or filter.' : 'No images here yet. Upload a picture or run a model in the Playground.'}
+                ${options.trash
+                  ? trashed.length
+                    ? 'No matches. Try another folder or filter.'
+                    : 'Trash is empty.'
+                  : active.length
+                    ? 'No matches. Try another folder or filter.'
+                    : 'No images here yet. Upload a picture or run a model in the Playground.'}
               </p>`
         }
         ${focus ? keyed(focus.id, detail(focus)) : nothing}

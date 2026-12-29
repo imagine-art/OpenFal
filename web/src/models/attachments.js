@@ -116,7 +116,7 @@ export function attachField({ el, k, spec }, label) {
   }
   async function library() {
     try {
-      assets = assets ? null : await list('assets')
+      assets = assets ? null : (await list('assets')).filter((a) => !a.deletedAt)
     } catch (e) {
       message = e.message
     }

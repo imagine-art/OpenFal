@@ -239,7 +239,8 @@ export async function agent(context) {
                 await persist()
               })}>Use as reference</button>
               ${turn.asset ? html`<button @click=${handle(async () => {
-                if (!await db.assets.get(turn.asset)) throw Error('This image was removed from Assets. Choose Edit copy.')
+                const source = await db.assets.get(turn.asset)
+                if (!source || source.deletedAt) throw Error('This image was removed from Assets. Choose Edit copy.')
                 location.hash = 'editor/' + turn.asset
               })}>Edit image</button>` : nothing}
               <button @click=${handle(async () => {

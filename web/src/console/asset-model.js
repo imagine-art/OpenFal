@@ -21,6 +21,8 @@ export function assetName(item) {
   return (clean || 'image') + '.' + ext
 }
 export const parents = (a) => [...new Set([a.parent, ...(a.parents || [])].filter(Boolean))]
+export const activeAssets = (items) => items.filter((a) => !a.deletedAt)
+export const trashedAssets = (items) => items.filter((a) => a.deletedAt)
 export function browse(
   items,
   { folder = '', text = '', tags = '', every = false, source = '', sort = 'newest' },

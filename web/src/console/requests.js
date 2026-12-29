@@ -70,7 +70,7 @@ export function requests(ctx) {
       assets = liveQuery(() => db.assets.get(key)).subscribe({
         next(asset) {
           if (assetKey !== key) return
-          picture = asset || null
+          picture = asset && !asset.deletedAt ? asset : null
           show()
         },
         error() {

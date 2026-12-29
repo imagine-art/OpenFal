@@ -30,7 +30,10 @@ function files(output) {
   return [...urls].map((url, i) => html`<a href=${url} rel="noopener noreferrer" target="_blank">Open file ${i + 1} ↗</a> `)
 }
 
-export function hosted(root, { runner, modules, snapshot, findAsset = (id) => db.assets.get(id) }) {
+export function hosted(root, { runner, modules, snapshot, findAsset = async (id) => {
+  const row = await db.assets.get(id)
+  return row && !row.deletedAt ? row : undefined
+} }) {
   const dialog = document.createElement('dialog')
   dialog.className = 'wf-versions wf-hosted'
   dialog.setAttribute('aria-label', 'Hosted workflows')

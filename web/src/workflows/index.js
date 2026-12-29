@@ -39,7 +39,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   // An explicit browser save owns its input pictures. Removing the separate
   // Assets entry must not break a saved graph, its exports or a later rerun.
   let references = new Map()
-  const findAsset = (id) => references.get(id) ?? db.assets.get(id)
+  const findAsset = async (id) => {
+    const row = references.get(id) ?? (await db.assets.get(id))
+    return row && !row.deletedAt ? row : undefined
+  }
   const registry = createNodes({ runner, modules, overrides, findAsset })
   const cache = new Map()
   const requests = new Map()
@@ -282,7 +285,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         const image = node.querySelector('img').src
         try {
           let key = keep.dataset.asset
-          if (!key || !(await db.assets.get(key))) {
+          const kept = key && (await db.assets.get(key))
+          if (!kept || kept.deletedAt) {
             const graph = completed?.graph
             const parents = graph ? upstreamAssets(graph, id) : []
             key = await saveAsset(image, graph?.name || title.value, 'Workflows', {
@@ -340,7 +344,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         if (loading) return
         loading = true
         try {
-          if (type === 'asset') update((await list('assets')).map((x) => [x.id, x.name]))
+          if (type === 'asset') update((await list('assets')).filter((x) => !x.deletedAt).map((x) => [x.id, x.name]))
           if (type === 'deployment' && runner.status)
             update(
               (await runner.control({ action: 'summary' })).apps.map((x) => [
