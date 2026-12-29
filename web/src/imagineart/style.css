@@ -86,6 +86,9 @@
   border: none;
   background: none;
 }
+/* JSON Editor paints its first validation message even with show_errors
+   'never', then does not clear it. The price panel reports what is missing. */
+.ia .ia-settings .errmsg { display: none; }
 .ia .ia-settings label { font: 530 14px/1.5 Inter, sans-serif; }
 .ia .ia-settings :is(input:not([type=checkbox]), textarea, select) { width: 100%; }
 .ia .ia-example { display: block; text-align: left; padding: 9px; background: #f8f6ff; color: #523793; border: none; margin-top: 12px; }
