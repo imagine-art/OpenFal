@@ -42,7 +42,11 @@ function claim(file) {
   }
   return lock
 }
-export function platform({ file = ':memory:', execute, installed, verifySample, notify, hookOptions, available = () => true, workers = [], workerRequest, cluster }) {
+export function platform({ file = ':memory:', execute, installed, verifySample, notify, hookOptions, available = () => true, workers = [], workerRequest, cluster, retentionDays }) {
+  // Checked before the database is opened: a typing mistake must not delete the wrong jobs.
+  const keepFor = retentionDays ? Number(retentionDays) * 86400000 : 0
+  if (retentionDays && !(Number.isFinite(keepFor) && keepFor > 0))
+    throw Error('OPENFAL_RETENTION_DAYS must be a number above 0.')
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   // Claim the database first. Opening it marks unfinished jobs as interrupted.
   const lock = file === ':memory:' ? undefined : claim(file)
@@ -87,6 +91,14 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     request: workerRequest,
   })
   const recovery = recoveryChecks(db, pool, event)
+  // Each finished job keeps its picture, so the database grows until old ones are removed.
+  // Interrupted jobs have no picture and still need review, so they stay.
+  function expire() {
+    run("DELETE FROM jobs WHERE status IN ('completed','failed','cancelled') AND finished<=?", Date.now() - keepFor)
+    run('DELETE FROM recovery_checks WHERE id NOT IN (SELECT id FROM jobs)')
+  }
+  if (keepFor) expire()
+  const sweep = keepFor ? setInterval(expire, Math.min(keepFor, 3600000)).unref() : undefined
   function schedule(delay = 0) {
     if (closed) return
     clearTimeout(wake)
@@ -381,6 +393,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       closed = true
       trial?.controller.abort()
       clearTimeout(wake)
+      clearInterval(sweep)
       receipts.close()
       logs?.close?.()
       hooks.close()
