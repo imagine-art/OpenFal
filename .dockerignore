@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!web/
+!runtime/Studio-Colab.ipynb
+!docs/real-runs/story.mp4
+**/node_modules
+**/.env*
+**/.DS_Store

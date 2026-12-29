@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const docs = dirname(fileURLToPath(import.meta.url))
 const screens = join(docs, 'screens')
-const md = await readFile(join(docs, 'local-screen-check.md'), 'utf8')
+const md = await readFile(join(docs, 'screen-guide.md'), 'utf8')
 const rows = []
 const paths = new Set()
 const photos = []
@@ -14,8 +14,14 @@ for (const line of md.split('\n')) {
   if (!line.startsWith('| `#')) continue
   const route = line.split('`')[1]
   const images = Array.from(line.matchAll(/\(screens\/preview\/([a-zA-Z0-9._-]+\.jpg)\)/g), (m) => m[1])
-  if (!route || paths.has(route) || images.length !== 2 || !line.trim().endsWith('Rendered |'))
-    throw Error('Check the route, screenshot names and status in ' + line)
+  if (
+    !route ||
+    paths.has(route) ||
+    images.length !== 2 ||
+    !images[0].endsWith('-1440.jpg') ||
+    !images[1].endsWith('-390.jpg')
+  )
+    throw Error('Check the route and the desktop and phone screenshots in ' + line)
   paths.add(route)
   for (const name of images) {
     if (!(await stat(join(screens, 'preview', name))).isFile()) throw Error('Missing screenshot ' + name)

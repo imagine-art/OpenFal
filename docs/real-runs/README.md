@@ -1,6 +1,6 @@
 # Local model runs
 
-Chrome opened the local launcher on an ephemeral loopback port. An isolated browser profile blocked outbound connections, including the worker. The test opened the tool from model selection, typed a prompt, pressed Run and saved the native download. Timing includes the click, worker startup and generation until Download was available. See [the script](../../scripts/prove-local.mjs).
+Download the original files below, inspect their settings or try a project in the [example gallery](../../examples/README.md). Timings describe these individual runs, from pressing **Run** until download was available. Model installation time is separate.
 
 | Model | Native download | Desktop | Phone | Record |
 |---|---|---|---|---|
@@ -27,10 +27,10 @@ Run `node scripts/prove-extension.mjs` to check the hashes, dimensions, source p
 
 ## Small browser models
 
-The sprite uses [AnticPan's sampler](https://github.com/AnticPan/mini-pixel-art/tree/b0ba29f8994082ab1af89351bcce9f2d86919269) with [MIT weights](https://huggingface.co/AnticPan/mini-pixel-art), [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) and a loader adapted from [massless](https://github.com/ChuckGPTX/massless). The browser enlarges only the preview. The PNG is the direct output of the 16-step model and palette decoder.
+The sprite uses the [Mini Pixel Art sampler](https://github.com/AnticPan/mini-pixel-art/tree/b0ba29f8994082ab1af89351bcce9f2d86919269) with [MIT weights](https://huggingface.co/AnticPan/mini-pixel-art), [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) and a loader adapted from [massless](https://github.com/ChuckGPTX/massless). The browser enlarges only the preview. The PNG is the direct output of the 16-step model and palette decoder.
 
 To validate the saved result, run `node scripts/check-generation.mjs sprite`. To regenerate, install both packages from the lockfiles and build the app, then place the pinned model.onnx from l-p1, palette.bin and vocab.json under models/mini-pixel-art in your ComfyUI directory. Run `node scripts/prove-local.mjs sprite`. This separate offline test requires Chrome. Normal browser use fetches the verified assets on demand.
 
-The [Pixel badge](https://imagine-art.github.io/OpenFal/#workflows/sprite) test saved a project named Golden crown, left the editor, reloaded it and reopened the saved project by name. All five steps ran without cached outputs. Mini Pixel Art generated the image, then the editor applied warm colors and scaled it to 512 pixels with nearest-neighbor sampling. Use `node scripts/prove-local.mjs workflow` to repeat that test with the same model files.
+[Pixel badge](https://imagine-art.github.io/OpenFal/#workflows/sprite) uses Mini Pixel Art to generate the image. The workflow applies warm colors and scales it to 512 pixels with nearest-neighbor sampling. [Download the finished badge](workflow.png) or [view the five steps](workflow.jpg).
 
-[Speech](https://imagine-art.github.io/OpenFal/#speech) used the Heart voice. The 92.4 MB Q8 model produced 4.585 seconds of speech in 7.4 seconds. The smaller q8f16 model produced invalid samples twice on this sentence, so the browser uses the [quantized ONNX model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx) with full-precision arithmetic. It verifies bytes before running and rejects silent or nonfinite results. The normal browser path loads the model, a selected voice and a pronunciation dictionary on demand. For a local-only proof, put model_quantized.onnx, af_heart.bin and cmudict.dict from the [pinned list](../../web/src/on-device/files.ts) under models/kokoro in ComfyUI and run `node scripts/prove-local.mjs speech`.
+[Speech](https://imagine-art.github.io/OpenFal/#speech) used the Heart voice for this [recording](speech.wav). The [quantized ONNX model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx) runs in your browser. OpenFal loads the model, a selected voice and a pronunciation dictionary on demand. See the [file list](../../web/src/on-device/files.ts) for the pinned versions.
