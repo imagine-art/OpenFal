@@ -25,7 +25,7 @@ curl http://127.0.0.1:8789/control \
 | #requests | Search IDs, filter status, inspect errors, delete logs, reopen supported inputs or recover a hosted job | Browser, optional runner |
 | [#assets](screens/ops-assets.jpg) | Import, organize, tag, reuse, edit, download and export images | Browser |
 | [#agent](screens/ops-agent.jpg) | Projects, suggestions, prompt review, optional local Ollama refinement and approved render | Browser or runner |
-| [#editor](asset-editor/README.md) | Upload, resize, crop, adjust contrast, compare, save a linked copy or download a PNG | Browser, optional Google model download for portrait cutout |
+| [#editor](asset-editor/README.md) | Combine images, crop, add text and masks, save a linked project or download a PNG, PSD or JSON file | Browser |
 | [#training](screens/ops-training.jpg) | Caption pictures, export a dataset, train a style and reuse the saved weights | [AI Toolkit](../runtime/control/training/vendor/ai-toolkit/UPSTREAM.md) on a paired Linux NVIDIA machine, mflux on Apple Silicon, or confirmed paid FLUX training with your fal key |
 | #serverless | Inspect worker health and jobs, drain or resume machines, submit requests | Runner |
 | [#deployments](screens/ops-deployments.jpg) | Test revisions, activate or roll back, pause and resume | Runner and selected workers |
@@ -73,7 +73,7 @@ The router in [console/index.js](../web/src/console/index.js) accepts overrides 
 |---|---|---|
 | Console | [Lit](https://github.com/lit/lit), [Lucide](https://github.com/lucide-icons/lucide), [Chart.js](https://github.com/chartjs/Chart.js) | Rendering, icons and charts |
 | Storage and export | [Dexie](https://github.com/dexie/Dexie.js), [fflate](https://github.com/101arrowz/fflate) | IndexedDB and dataset ZIPs |
-| Editor | [Pica](https://github.com/nodeca/pica), [MediaPipe](https://github.com/google-ai-edge/mediapipe) | Resampling and portrait segmentation |
+| Editor | [miniPaint](../vendor/minipaint/UPSTREAM.md) | Layer editing, masks and project export |
 | CPU renderer | [Canvas](https://github.com/Brooooooklyn/canvas), [simplex-noise](https://github.com/jwagner/simplex-noise.js) | Shared landscape algorithm in Node and the browser |
 | Control service | Node SQLite, [Zod](https://github.com/colinhacks/zod), [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) | Queue, schemas and stdio tools |
 | Providers | [fal JS](https://github.com/fal-ai/fal-js), [Ollama](https://github.com/ollama/ollama), [ComfyUI](https://github.com/Comfy-Org/ComfyUI) | Hosted operations, local prompt refinement and GPU rendering |

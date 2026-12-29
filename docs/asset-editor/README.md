@@ -1,16 +1,13 @@
 # Edit a saved picture
 
-Open [Image tools](https://imagine-art.github.io/OpenFal/#editor), drop in a PNG, JPEG or WebP, or choose **Edit** on a picture in [Assets](../asset-library/README.md). Uploads stay in this browser. A picture can be up to 8 MB and 24 megapixels.
+In [Assets](../asset-library/README.md), select a picture and choose **Edit**. You can also drop a file into [Image tools](https://imagine-art.github.io/OpenFal/#editor).
 
-1. Choose an output width and a centered crop. Adjust the contrast. The optional portrait cutout downloads a Google model when you apply it.
-2. Choose **Apply** and switch between **Original** and **Edited** to compare dimensions and framing. A change to the controls clears the old result. **Reset** restores the default settings.
-3. **Download PNG** writes the edited file to your device. **Save a copy** opens a new picture in the Edits folder in Assets, linked to the original. If another tab removes the original, you can still download your preview.
+1. Choose **Add photo** or select another picture from Assets and choose **Add layer**. Crop the canvas, position layers or [paint a layer mask](../tools/editor.md).
+2. Enter a picture name and choose **Save a copy**. Choose **View saved copy** to see it in the Edits folder. The original stays in Assets.
+3. To continue later, open the saved copy and choose **Edit** again. When an older project offers **Saved versions**, select a version and choose **Open version**.
 
-| State | 1440 px | 390 px |
-| --- | --- | --- |
-| First visit | [Choose a file](empty-1440.jpg) | [Choose a file](empty-390.jpg) |
-| A saved 768 × 768 picture cropped to 480 × 600 | [Preview and controls](edited-1440.jpg) | [Preview and controls](edited-390.jpg) |
+## Keep an editable copy
 
-## How a copy is saved
+**Save a copy** stores a PNG preview and the [miniPaint](../../vendor/minipaint/UPSTREAM.md) project together in this browser. For a backup, choose **Editable project** and **Download**. Use **Open file** to bring the JSON back into the editor. You can also download a layered PSD or a finished PNG.
 
-[Lit](https://github.com/lit/lit) renders the editor. [Pica](https://github.com/nodeca/pica) resamples the image, and [Dexie](https://github.com/dexie/Dexie.js) checks the source and writes the linked copy in one transaction.
+If browser storage is full, download the editable project before removing any files from Assets.
