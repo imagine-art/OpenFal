@@ -99,6 +99,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     verifySample,
     workers: workerSettings(env.OPENFAL_WORKERS),
     file: env.OPENFAL_DB || ':memory:',
+    retentionDays: env.OPENFAL_RETENTION_DAYS,
     available: () => !busy && !state.installing,
     installed: async () => (await deps.inventory()).models,
     execute: async (engine, input, signal) => {
