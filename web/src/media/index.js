@@ -363,7 +363,8 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       projectTab = saved.tab
     }
     newProject = projectShelf(controls, 'Audio', {
-      action: projectAction, status, snapshot, restore,
+      // The shelf passes a signal, which this snapshot would store as the open tab.
+      action: projectAction, status, snapshot: () => snapshot(), restore,
     })
     const reset = () => {
       const name = $('[aria-label="Project name"]')
