@@ -1,6 +1,6 @@
 # Your own programs as models
 
-Run a local model, such as a Python script on your GPU, through the OpenFal queue. Describe it in `openfal.commands.json` in the repository root (or point `OPENFAL_COMMANDS` at another file):
+Run a local model, such as a Python script on your GPU, through the OpenFal queue. Describe it in `openfal.commands.json` in the `apps/job-server` folder (or point `OPENFAL_COMMANDS` at another file):
 
 ```bash
 OPENFAL_COMMANDS=modules/commands/example/commands.json npm start
