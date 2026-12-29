@@ -2,6 +2,8 @@
 
 [Open Assets](https://imagine-art.github.io/OpenFal/#assets) to upload PNG, JPEG or WebP files and see completed images. The browser stores pictures on this device. Clearing its site data removes them. Download a ZIP first.
 
+A browser may also clear a site's storage on its own when the device runs low on space. Select **Protect my library** below the pictures to ask it not to. The browser decides, and some show a permission prompt. Protection does not stop you from clearing site data yourself.
+
 | Desktop | Phone |
 | --- | --- |
 | ![Two pictures in one folder](grid-1440.jpg) | ![Two-column picture library](grid-390.jpg) |

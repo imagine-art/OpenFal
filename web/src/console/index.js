@@ -1,4 +1,4 @@
-import { html, render } from 'lit-html'
+import { html, nothing, render } from 'lit-html'
 import {
   createElement,
   ChartNoAxesCombined,
@@ -25,6 +25,7 @@ import { requests } from './requests.js'
 import { fleetAnalytics } from './fleet.js'
 import { operator } from './operator'
 import { assets } from './assets.js'
+import { storageStatus } from './storage-status.js'
 import { agent, editor, training } from './studio'
 import './console.css'
 
@@ -102,6 +103,7 @@ export function createConsole(services, overrides = {}) {
           </div>
           <div class="oc-message" role="status" hidden></div>
           <div class="oc-body"></div>
+          <div class="oc-storage"></div>
         </div>`,
       host,
     )
@@ -135,6 +137,10 @@ export function createConsole(services, overrides = {}) {
     }
     render(html`<p>Loading ${mod.label}…</p>`, root)
     handle(() => mod.mount({ ...services, view, id, signal, root, paint, note, handle }))()
+    const storage = host.querySelector('.oc-storage')
+    // Reuse of the host element must not leave this line on another page.
+    render(nothing, storage)
+    if (view === 'assets') void storageStatus(storage, { signal })
     return true
   }
   return { show, modules }
