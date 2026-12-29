@@ -1,0 +1,12 @@
+{
+  "models": [
+    {
+      "id": "shout",
+      "title": "Shout (example command)",
+      "description": "Example of running your own program as a model: writes your text in capitals.",
+      "inputs": { "text": { "type": "string", "required": true, "multiline": true } },
+      "command": ["node", "shout.mjs", "{input.text}", "{out}/shout.txt"],
+      "timeoutSeconds": 60
+    }
+  ]
+}
