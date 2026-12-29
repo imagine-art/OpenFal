@@ -247,23 +247,19 @@ After the same commit reaches `main` and Pages, run `node scripts/verify-deploym
 
 ## Replacing modules and checking screens
 
-[Desktop and mobile captures](docs/local-screen-check.md) show revision `28fec9e` loaded under a project path. See the [console guide](docs/operator.md) for newer controls. Compare them with the [screen map](docs/screen-map.md) and [GitHub source inventory](docs/reuse-sources.md).
+[Desktop and mobile captures](docs/screen-guide.md) show revision `28fec9e` loaded under a project path. See the [console guide](docs/operator.md) for newer controls.
 
 The [model catalog, schemas, request operations and API reference](docs/model-modules.md) use separate contracts. The [homepage](web/src/landing.js) accepts an injected carousel, model list and runner callback. [Embla](https://github.com/davidjerleke/embla-carousel) handles horizontal browsing.
 
 Open **Products → Workflows** to connect [32 node types](web/src/workflows/graph.js). Try **Campaign sizes** to make two formats from one render. Change a crop or color grade and choose **Run changes** to reuse unchanged upstream results in this session. [See controls, costs, storage and module boundaries](docs/creator-workflows.md). [Drawflow](https://github.com/jerosoler/Drawflow) handles graph editing. The [workflow planner](web/src/workflows/graph.js) checks inputs and connections before running. Graphs use the local OpenFal format.
 
-See [desktop and mobile verification](docs/verification.md).
 
-The [runner guide for developers](docs/runner-modules.md) covers adapter versions, tests and rollback. The [public screen inventory](docs/public-screen-inventory.md) records measured layouts, visible controls and unverified destinations.
+The [runner guide for developers](docs/runner-modules.md) covers adapter versions, tests and rollback.
 
 ## Scope and limits
 
 The hosted queue relies on fal. The SQLite queue runs versioned CPU and ComfyUI configurations on this computer or configured workers. The [local protocol](docs/operator.md#queue-http-interface) covers queued jobs, live status and image transfer. Hosted endpoints can have different inputs, cancellation rules and billing. Real GPU jobs, paid provider runs and external cluster changes need separate checks with the appropriate accounts and hardware. Additional manual LTX workflows require separately licensed weights.
 
-- [Reuse plan](docs/reuse-research.md) maps the broader platform to candidate components and unresolved gaps.
-- [Source inventory](docs/reuse-sources.md) lists repositories and public reference material.
-- [Screen map](docs/screen-map.md) separates observed screens from proposed interactions.
 - [Runtime options](docs/runtime-options.md) compares hardware and future hosting options, including interactive Colab experiments.
 
 OpenFal code is available under [Apache-2.0](LICENSE). [Bundled dependencies](web/public/third-party-notices.txt), ComfyUI and model weights retain their respective terms.
