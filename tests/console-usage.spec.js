@@ -25,6 +25,7 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     await body.getByText('Review limits →').click()
     await body.getByText(/Add alert/).click()
+    await body.locator('[name=provider]').selectOption('fal')
     await body.locator('[name=limit]').fill('1')
     await body.locator('[name=reserve]').fill('2')
     await body.getByText(/Block requests/).click()

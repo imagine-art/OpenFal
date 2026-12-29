@@ -102,13 +102,13 @@ test('saved image inputs stay with their provider and restore without a paid sub
 
 test('inspect an account model and saved edit without submitting or sharing the image', async ({ page }) => {
   const calls = []
-  await pair(page, 'imagineart', body => {
+  await pair(page, 'fal', body => {
     calls.push(body)
-    return { model: body.edit ? 'imagineart-2.0-edit' : 'imagineart-1.5', min: 3, max: 178, cancel: false }
+    return { model: body.edit ? 'fal-ai/flux-pro/kontext' : 'fal-ai/flux/schnell', min: 3, max: 178, cancel: false }
   }, { imageCatalog: 1, imageConnection: 'connected' })
   const panel = page.locator('#pg-fields .hosted-controls')
   await panel.getByRole('button', { name: 'Check text model access' }).click()
-  await expect(panel).toContainText('imagineart-1.5 · 3–178')
+  await expect(panel).toContainText('fal-ai/flux/schnell · 3–178')
   await page.evaluate(async data => {
     const database = await new Promise((resolve, reject) => {
       const request = indexedDB.open('openfal-console-v1')
@@ -124,9 +124,13 @@ test('inspect an account model and saved edit without submitting or sharing the 
   await panel.getByRole('button', { name: 'Sunrise · Photos' }).click()
   await expect(panel.locator('img')).toHaveAttribute('src', image)
   await panel.getByRole('button', { name: 'Check image edit access' }).click()
-  await expect(panel).toContainText('imagineart-2.0-edit · 3–178')
+  await expect(panel).toContainText('fal-ai/flux-pro/kontext · 3–178')
   await expect(panel).toContainText('may still incur charges')
-  expect(calls).toEqual([false, true].map(edit => ({ action: 'catalog', provider: 'imagineart', edit })))
+  expect(calls).toEqual([false, true].map(edit => ({ action: 'catalog', provider: 'fal', edit })))
+  // ImagineArt has a page of its own with every model and its price.
+  await page.goto('/#playground/imagineart')
+  await expect(page).toHaveURL(/#imagineart$/)
+  await expect(page.locator('#imagineart').getByRole('heading', { name: 'ImagineArt Official' })).toBeVisible()
 })
 
 test('a model removed after pricing does not block a later retry as an uncertain charge', async ({ page }) => {

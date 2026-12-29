@@ -183,7 +183,9 @@ for (const width of [390, 1440]) {
     await panel.getByRole('button', { name: 'Review paid video' }).click()
     const root = page.locator('#detail')
     await expect(root.locator('h1')).toHaveText('fal-ai/wan/v2.2-5b/image-to-video')
-    if (width === 390) await root.getByRole('button', { name: 'Show all inputs' }).click()
+    // A draft to review opens with its inputs already showing on a phone.
+    if (width === 390)
+      await expect(root.getByRole('button', { name: 'Show result' })).toHaveAttribute('aria-expanded', 'true')
     await root.locator('#mode').selectOption('JSON')
     const draft = JSON.parse(await root.getByLabel('Model input JSON').inputValue())
     expect(draft).toMatchObject({
