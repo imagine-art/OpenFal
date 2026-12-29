@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { readFile } from 'node:fs/promises'
+import { layeredEditor } from './layered-editor.js'
 
 const original = 'docs/real-runs/workflow.png'
 const alt = 'docs/real-runs/sprite.png'
@@ -60,9 +61,11 @@ for (const width of [1440, 390])
     expect(file.suggestedFilename()).toBe('Green crown.png')
     expect(await readFile(await file.path())).toEqual(bytes)
     await details.getByText('Edit', { exact: true }).click()
-    await page.getByLabel('Output width').fill('320')
-    await page.getByText('Apply', { exact: true }).click()
-    await page.getByText('Save a copy').click()
+    const editor = layeredEditor(page)
+    await editor.ready()
+    await editor.resize(320)
+    await editor.saveCopy()
+    await editor.root.getByText('View saved copy →').click()
     await expect(details.getByText('Originals', { exact: true })).toBeVisible()
     await details.getByRole('button', { name: 'Green crown', exact: true }).click()
     await expect(details.getByText('Derived images')).toBeVisible()
