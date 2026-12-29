@@ -10,7 +10,7 @@ for (const width of [1440, 390])
     const checks =
       width === 1440
         ? [258, 905, 1095, 1641, 2596, 3630, 4358, 5233]
-        : [208, 629, 810, 1049, 2792, 4534, 5102, 5669]
+        : [208, 518, 830, 1069, 2804, 4546, 5239, 5806]
     const boxes = await page.evaluate(() =>
       [
         '.ft-intro h1',
@@ -45,7 +45,8 @@ for (const width of [1440, 390])
       await question.press('Enter')
       await expect(question.locator('+p')).toBeHidden()
     }
-    await host.locator('.ft-development a').first().click()
+    await expect(host.locator('.ft-development a').first()).toHaveAttribute('href', '#imagineart/image')
+    await host.getByRole('link', { name: 'View the catalog' }).click()
     await expect(page.locator('#models')).toBeVisible()
     await page.goBack()
     await expect(host).toBeVisible()
