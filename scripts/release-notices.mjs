@@ -79,6 +79,15 @@ function reviewedFiles() {
     if (digest(path, read(path)) !== expected) throw Error('Review the changed source and license for ' + path)
   // The WebP encoder is copied verbatim from the reviewed splat-transform archive.
   record(webp, sha256(read(webp)))
+  // Inter's other alphabets come from the same locked OFL-1.1 package as the Latin file.
+  const inter = 'node_modules/@fontsource-variable/inter/files/'
+  for (const name of readdirSync(join(root, inter)).filter(name => /^inter-[a-z-]+-(?:wght|opsz|full|standard)-(?:normal|italic)\.woff2$/.test(name)))
+    if (!files.has(inter + name)) record(inter + name, sha256(read(inter + name)))
+  // The package looks files up by name, so Vite copies the encoder's whole folder.
+  for (const name of ['BUILD.md', 'webp.c', 'webp.mjs']) {
+    const path = webp.replace('webp.wasm', name)
+    record(path, sha256(read(path)))
+  }
   return files
 }
 

@@ -105,7 +105,9 @@ export const splatPlugins = [{
       const icon = encodeURIComponent(readFileSync(id, 'utf8'))
       return 'export default ' + JSON.stringify('data:image/svg+xml,' + icon)
     }
-    if (id.endsWith('.ts')) return markTypes(patch(id.slice(src.length), () => readFileSync(id, 'utf8')))
+    if (!id.endsWith('.ts')) return
+    const read = () => readFileSync(id, 'utf8')
+    return markTypes(patch(id.slice(src.length), read) ?? read())
   },
   configureServer(server) {
     const files = assets()
