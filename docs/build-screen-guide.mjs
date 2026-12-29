@@ -1,4 +1,5 @@
 // Derive the offline gallery and the optional static build from the same checked table.
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,7 +25,8 @@ for (const line of md.split('\n')) {
 }
 if (!rows.length || new Set(photos).size !== rows.length * 2)
   throw Error('Expected a distinct pair of images for each route.')
-const data = 'globalThis.screenGuide = ' + JSON.stringify(rows, null, 2) + '\n'
+const serialize = entries => 'globalThis.screenGuide = ' + JSON.stringify(entries, null, 2) + '\n'
+const data = serialize(rows)
 const manifest = join(screens, 'guide-data.js')
 if (process.argv.includes('--site')) {
   if ((await readFile(manifest, 'utf8')) !== data)
@@ -32,11 +34,25 @@ if (process.argv.includes('--site')) {
   const dist = join(docs, '..', 'dist')
   await stat(join(dist, 'index.html'))
   const target = join(dist, 'screen-guide')
+  const inventoryPath = join(dist, 'release-inventory.json')
+  const inventory = JSON.parse(await readFile(inventoryPath, 'utf8'))
+  // These historical captures include the archived third-party portrait.
+  // Keep the complete capture table in the checkout for reproducibility.
+  const archived = new Set(['#tools/background-remover', '#tools/image-upscaler', '#tools/image-extender', '#tools/resize-image'])
+  const published = rows.filter(([, route]) => !archived.has(route))
   await mkdir(join(target, 'preview'), { recursive: true })
-  for (const name of ['guide.html', 'guide-data.js', 'guide.css', 'guide.js']) {
+  for (const name of ['guide.html', 'guide.css', 'guide.js']) {
     await copyFile(join(screens, name), join(target, name === 'guide.html' ? 'index.html' : name))
   }
-  for (const name of photos)
-    await copyFile(join(screens, 'preview', name), join(target, 'preview', name))
+  await writeFile(join(target, 'guide-data.js'), serialize(published))
+  for (const file of published.flatMap(row => row.slice(2))) {
+    const bytes = await readFile(join(screens, file))
+    const source = 'docs/screens/' + file
+    inventory.sourceSHA256[source] = createHash('sha256').update(bytes).digest('hex')
+    inventory.bundledAssets['screen-guide/' + file] = source
+    await writeFile(join(target, file), bytes)
+  }
+  await writeFile(inventoryPath, JSON.stringify(inventory, null, 2))
+  console.log('Prepared ' + published.length + ' screens for the release guide.')
 } else await writeFile(manifest, data)
 console.log('OpenFal screen guide · ' + rows.length + ' routes · ' + photos.length + ' pictures')
