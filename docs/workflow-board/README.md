@@ -22,3 +22,5 @@ On a phone, choose the numbered source in each step. **Show graph** switches to 
 | Pixel badge | On-device sampler, color and scale | [1440](sprite-1440.jpg) | [390](sprite-390.jpg) |
 
 [Drawflow](https://github.com/jerosoler/Drawflow) owns wires and editor state. The [board adapter](../../web/src/workflows/board.js) uses [Dagre](https://github.com/dagrejs/dagre) and [Graphlib](https://github.com/dagrejs/graphlib) for layout. The [run view](../../web/src/workflows/run-view.js) consumes scheduler events.
+
+Choose **Duplicate** on a node to create a new editable copy with its settings and incoming wires. Outgoing wires and prior run results stay with the original; connect the copied output where needed. The operation is undoable and never starts a model run by itself.

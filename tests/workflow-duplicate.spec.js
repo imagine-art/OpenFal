@@ -1,0 +1,20 @@
+import { test, expect } from '@playwright/test'
+
+test('duplicates a configured card and its incoming wires as one undoable change', async ({ page }) => {
+  await page.route('https://**', request => request.abort())
+  await page.goto('/#workflows/photo')
+  const root = page.locator('#workflows')
+  const grade = root.getByLabel('Color grade preset')
+  await grade.selectOption('Monochrome')
+  const count = await root.locator('.main-path').count()
+  await root.getByRole('button', { name: 'Duplicate Color grade', exact: true }).click()
+  await expect(grade).toHaveCount(2)
+  await expect(grade.nth(1)).toHaveValue('Monochrome')
+  await expect(root.locator('.main-path')).toHaveCount(count + 1)
+  await root.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(grade).toHaveCount(1)
+  await expect(root.locator('.main-path')).toHaveCount(count)
+  await root.getByRole('button', { name: 'Redo', exact: true }).click()
+  await expect(grade).toHaveCount(2)
+  await expect(grade.nth(1)).toHaveValue('Monochrome')
+})
