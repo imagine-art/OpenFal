@@ -65,7 +65,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   </div>
   <div class="wf-feedback">
   <div class="wf-meter" hidden><progress aria-label="Workflow progress"></progress><b></b></div>
-  <div class="wf-note" role="status"></div></div>
+  <div class="wf-note" role="status"></div><button hidden data-run-report type="button">Download run report</button></div>
   <div class="wf-board"><div class="wf-canvas" aria-label="Workflow canvas"></div>
     <div class="wf-tools"><b>Add node</b><select aria-label="More node types"><option value="">More nodes ＋</option></select></div>
     <div class="wf-scale"><button aria-label="Zoom out">−</button><button>Fit</button><button aria-label="Zoom in">+</button><button data-arrange title="Lay out the graph by dependency">Arrange</button><button data-undo-layout hidden>Undo layout</button></div>

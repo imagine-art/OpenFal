@@ -12,3 +12,7 @@ Create square and vertical versions of one image in the browser.
 **Export** saves the graph and settings as JSON. **Save ZIP** includes reference pictures and current outputs. Use **Import** to open either format. Check the prompt and pictures before sharing a ZIP.
 
 Find another starting point in [Workflow templates](templates.md).
+
+## Review an execution
+
+After a run finishes, stops or needs attention, choose **Download run report** to save a JSON summary of its scheduler steps in execution order, their final states and measured elapsed milliseconds where available. Reused results have zero processing time if they were not started. The report is local, contains no prompts, model settings, provider error messages, pictures or credentials, and is cleared from the view when the board changes or you start another run.
