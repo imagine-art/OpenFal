@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-const engines = ['browser', 'comfyui', 'fal', 'replicate', 'imagineart']
+const engines = ['browser', 'comfyui', 'fal', 'replicate']
 for (const width of [1440, 390]) {
   test('Playground layout, preview and handoffs on all engines at ' + width, async ({ page }) => {
     const errors = [],
@@ -65,6 +65,12 @@ for (const width of [1440, 390]) {
       const choice = { fal: 'fal-ai/flux/schnell', comfyui: 'comfyui:' }[id] || id
       await expect(page.locator('#compareModels input[value="' + choice + '"]')).toBeChecked()
     }
+    // ImagineArt has a page of its own. Older playground links lead there.
+    await page.goto('/#playground/imagineart')
+    await expect(page).toHaveURL(/#imagineart$/)
+    await expect(page.locator('#imagineart')).toBeVisible()
+    await expect(root).toBeHidden()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     expect(errors).toEqual([])
     expect(posts).toEqual([])
   })
