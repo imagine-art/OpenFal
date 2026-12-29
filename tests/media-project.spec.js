@@ -149,8 +149,11 @@ for (const width of [390, 1440]) {
     const depth = el.locator('[data-relief] input')
     await depth.press('End')
     await expect(depth).toHaveValue('1.5')
-    const canvas = el.locator('canvas')
-    await canvas.scrollIntoViewIfNeeded()
+    // The 3D viewer keeps two canvases and may swap them while off screen. Bring
+    // the viewer into view, then drag on the canvas that shows the model.
+    await el.locator('model-viewer').scrollIntoViewIfNeeded()
+    const canvas = el.locator('canvas.show')
+    await expect(canvas).toBeVisible()
     const rect = await canvas.boundingBox()
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
     await page.mouse.down()
