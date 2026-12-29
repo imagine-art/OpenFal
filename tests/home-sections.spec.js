@@ -7,6 +7,7 @@ const readme = readFileSync('README.md', 'utf8')
 const selectors = [
   '#home',
   '.fal-band',
+  '.fal-open',
   '.fal-products',
   '.fal-discover',
   '.fal-reasons',
@@ -15,8 +16,8 @@ const selectors = [
   '.fal-directory',
 ]
 const positions = {
-  1440: [0, 800, 988, 1899, 2939, 4144, 5404, 6662],
-  390: [0, 700, 870, 1685, 2707, 4232, 5392, 6889],
+  1440: [0, 800, 988, 1361, 2272, 3312, 4517, 5777, 7035],
+  390: [0, 700, 870, 1623, 2438, 3460, 4985, 6145, 7642],
 }
 for (const width of [1440, 390])
   test('home section order, actions and keyboard at ' + width, async ({ page, context }) => {
@@ -35,7 +36,7 @@ for (const width of [1440, 390])
       selectors,
     )
     for (const [index, [y, w]] of actual.entries()) {
-      expect(Math.abs(y - positions[width][index]), selectors[index]).toBeLessThanOrEqual(3)
+      expect(Math.abs(y - positions[width][index]), selectors[index] + ' of ' + JSON.stringify(actual)).toBeLessThanOrEqual(3)
       expect(w).toBe(width)
     }
     const title = await page.locator('#home h1').boundingBox()
