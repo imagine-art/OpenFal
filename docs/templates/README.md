@@ -15,11 +15,7 @@ Choose a left and a right photo you have permission to animate. Each photo is cr
 3. Copy a JavaScript, Python or cURL example from the template. Run it from an empty directory with pair.json. It writes frame.png and optionally clip.mp4. The cURL examples also keep the result in JSON.
 4. Streaming returns newline-delimited JSON. Queued submissions return an ID for progress, result or cancellation. The authenticated paths under /templates/pair/ are POST stream, POST queue, GET {id}, GET {id}/result and PUT {id}/cancel. The runner processes one template at a time and accepts up to four outstanding requests. Queue results expire after 15 minutes and older results can expire earlier as space fills. Restarting the runner clears the queue. ComfyUI can keep its own files.
 
-The code examples are tested as actual local clients. The tests submit pictures to a real CPU compositor and compare the returned bytes. Cancellation and missing video setup use isolated test adapters. GPU video generation is tracked separately.
-
-## Layout and checks
-
-Compared the public [gallery](https://fal.ai/workflows/templates) and [two-photo example](https://fal.ai/workflows/templates/template/photo-to-video) side by side with both widths. The gallery uses 16-pixel gutters, a compact title row, model and category filters, three featured entries, twelve more entries and a pink directory footer. The first group heading landed at y=246 on desktop and y=302 on the phone. Adjusting vertical padding, portrait crops and the navigation closed the largest spacing differences. The detail view keeps the workflow above code, metadata at right or below on mobile, and four related cards. Content heights vary with the descriptions. The public diagram was sign-in gated. OpenFal shows the actual local steps and provides a picture picker in that area. Art, model choices, prompts, favorites and counts are independent.
+## Gallery and editor
 
 | View | Laptop | Phone |
 | --- | --- | --- |
@@ -28,4 +24,4 @@ Compared the public [gallery](https://fal.ai/workflows/templates) and [two-photo
 | Two chosen photos | [1440](composed-1440.jpg) | [390](composed-390.jpg) |
 | Editable graph | [1440](../workflow-board/pair-1440.jpg) | [390](../workflow-board/pair-390.jpg) |
 
-Run `npm run build`, `npx playwright test template-gallery.spec.js` and `node --test runtime/tests/template-jobs.test.mjs`. [Lit](https://github.com/lit/lit) renders the screens, [Dexie](https://github.com/dexie/Dexie.js) saves both pictures, [Canvas](https://github.com/Brooooooklyn/canvas) runs the same frame composition on the helper, and [p-queue](https://github.com/sindresorhus/p-queue) serializes requests.
+[Lit](https://github.com/lit/lit) renders the screens, [Dexie](https://github.com/dexie/Dexie.js) saves both pictures, [Canvas](https://github.com/Brooooooklyn/canvas) runs the same frame composition on the helper, and [p-queue](https://github.com/sindresorhus/p-queue) serializes requests.

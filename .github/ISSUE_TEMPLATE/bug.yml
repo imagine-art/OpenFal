@@ -1,0 +1,47 @@
+name: Report a bug
+description: Tell us what went wrong in the studio, runner or documentation.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove keys, pairing tokens, signed URLs and private media.
+        [Report security problems privately](https://github.com/imagine-art/OpenFal/security/advisories/new).
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Where did this happen?
+      options:
+        - Hosted studio
+        - Downloaded app
+        - Source checkout
+        - Self-hosted studio
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the release tag or commit if known, operating system and browser. For a docs issue, link the page.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with the tool or route. Include the model and where it ran, if applicable.
+      placeholder: |
+        1. Open Workflows and choose a template.
+        2. Change the prompt.
+        3. Select Save ZIP.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened and what did you expect?
+      description: Include the exact error with any private details removed.
+    validations:
+      required: true

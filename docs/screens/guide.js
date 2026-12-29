@@ -1,7 +1,16 @@
 const all = globalThis.screenGuide
-const hosted =
-  /^https?:$/.test(location.protocol) && /\/screen-guide\/(?:index\.html)?$/.test(location.pathname)
+const packaged = /\/screen-guide\/(?:index\.html)?$/.test(location.pathname)
+const hosted = packaged && /^https?:$/.test(location.protocol)
+const docs = packaged ? 'https://github.com/imagine-art/OpenFal/blob/main/docs/' : '../'
 const $ = (id) => document.getElementById(id)
+const operatorGuide = document.createElement('a')
+operatorGuide.href = docs + 'operator.md'
+operatorGuide.textContent = 'console guide'
+document.querySelector('.note').prepend(
+  'Captured at revision 28fec9e. For newer controls, see the ',
+  operatorGuide,
+  '. ',
+)
 const colors = {
   OpenFal: '#1c5ae6',
   OpenKrea: '#262626',
@@ -40,10 +49,10 @@ function show(i, move = true) {
   $('route').textContent = path
   $('open').hidden = !hosted
   $('open').href = '../' + path
-  $('home').href = hosted ? '../' : '../local-screen-check.md'
+  $('home').href = hosted ? '../' : docs + 'screen-guide.md'
   $('home').textContent = hosted ? '← ' + name : '← ' + name + ' screen index'
   $('github').href =
-    'https://github.com/imagine-art/' + name + '/blob/main/docs/local-screen-check.md'
+    'https://github.com/imagine-art/' + name + '/blob/main/docs/screen-guide.md'
   $('prev').disabled = i === 0
   $('next').disabled = i === rows.length - 1
   $('copy').textContent = hosted ? 'Copy link' : 'Copy route'

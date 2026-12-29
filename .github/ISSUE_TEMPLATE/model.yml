@@ -1,0 +1,48 @@
+name: Request a model
+description: Suggest a model for the catalog, a browser tool or the runner.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search the catalog](https://imagine-art.github.io/OpenFal/#models) first.
+        Share public documentation only. Keep API keys, private links and model files out of this issue.
+  - type: input
+    id: model
+    attributes:
+      label: Model name and version
+      description: Include the public endpoint ID if you know it.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Public model card or API documentation
+      description: Link to the original publisher’s page.
+    validations:
+      required: true
+  - type: dropdown
+    id: execution
+    attributes:
+      label: Where should it run?
+      multiple: true
+      options:
+        - In the browser
+        - On my computer through the runner
+        - With my provider key
+        - Google Colab
+        - No preference
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: What would you use it for?
+      description: Describe the input, expected output and where the model fits into a workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Known requirements
+      description: Link any published licensing terms, hardware requirements or pricing.

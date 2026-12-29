@@ -8,11 +8,3 @@
 4. Import the result in OpenFal. Pictures open in Assets. Return to this page to play a saved MP4, download the exact original or save a frame to Assets for editing. Remove deletes only the browser copy after confirmation. Clearing browser data removes saved results.
 
 The [notebook](../../runtime/Studio-Colab.ipynb) follows [Google’s interactive notebook examples](https://github.com/googlecolab/colabtools) and uses a separate ComfyUI process inside the runtime. It does not open a public tunnel or run a remote-control service. Follow [Google’s managed runtime rules](https://research.google.com/colaboratory/faq.html#disallowed-activities). The [clip library](../../web/src/colab-library.js) uses [Dexie](https://github.com/dexie/Dexie.js) to keep metadata and media in a single transaction. Its decoder is shared with local video narration.
-
-## Review at 1440 and 390 pixels
-
-The [public Sandbox](https://fal.ai/sandbox) is the closest parent. Its desktop workspace pairs run settings with results and a compact composer. The phone view prioritizes output and moves inputs into a smaller space. There is no corresponding public Google notebook page. This OpenFal extension keeps the Sandbox return link, prompt handoff, neutral bordered panels and purple action button. Setup and results sit side by side on desktop. On a phone, preparation, upload and results follow the order of the three steps. A persistent composer would obscure the system file picker and video controls on narrow screens. Download confirmation now sits beside its button and the phone view has gutters. Both views fit without horizontal scrolling.
-
-## Verification
-
-Run `npm run build`, `python3 runtime/tests/colab_test.py` and `npx playwright test -g 'Colab|notebook'`. Tests check the model manifest, memory refusal, exported prompt and graph, starting-image setting, damaged clip recovery, exact MP4 download after reload, frame capture, and deletion. The screenshot uses a local workflow video to test import. Live GPU execution in Google Colab still requires a Google account.

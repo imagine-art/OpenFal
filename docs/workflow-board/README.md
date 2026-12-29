@@ -4,13 +4,9 @@ Open [Workflows](https://imagine-art.github.io/OpenFal/#workflows) and run the t
 
 On a phone, choose the numbered source in each step. **Show graph** switches to the same connections on the canvas. A local picture step offers **Best for this computer**. If the model is missing, run setup first. Opening a paid example never submits a job. Check the connected provider and the data to send before approving a run.
 
-## Screen review
+## Starter projects
 
-The [public workflow link](https://fal.ai/workflows) led to the sign-in page at both widths. The [workflow API guide](https://fal.ai/docs/documentation/model-apis/workflows) and [custom interface example](https://fal.ai/docs/examples/integrations/custom-workflow-ui) describe connected inputs, per-step events, outputs and reuse. This review follows those guides. The private editor’s dimensions, colors and controls could not be compared.
-
-The desktop comparison exposed a fixed card-size assumption and a zoom floor that clipped longer branches. Fit now measures the toolbar and each card. The 390-pixel check caught a clipped Wan title, a wrapping row of controls and the need to move between steps without dragging connectors. A wider title field, compact action grid and numbered, typed selectors keep those actions in reach. A shared progress bar, clickable event list and per-card states track the same run in either view. Stopping and failing have separate outcomes.
-
-| Starter | What to check | Laptop | Phone |
+| Starter | Inputs and outputs | Laptop | Phone |
 | --- | --- | --- | --- |
 | Browser | Prompt, seed and saved image | [1440](starter-1440.jpg) | [390](starter-390.jpg) |
 | Caption film | Text and picture inputs, shape, duration and movie format | [1440](clip-1440.jpg) | [390](clip-390.jpg) |
@@ -25,4 +21,4 @@ The desktop comparison exposed a fixed card-size assumption and a zoom floor tha
 | Speech | Text, voice and volume adjustment | [1440](talk-1440.jpg) | [390](talk-390.jpg) |
 | Pixel badge | On-device sampler, color and scale | [1440](sprite-1440.jpg) | [390](sprite-390.jpg) |
 
-[Drawflow](https://github.com/jerosoler/Drawflow) owns wires and editor state. The [board adapter](../../web/src/workflows/board.js) uses [Dagre](https://github.com/dagrejs/dagre) and [Graphlib](https://github.com/dagrejs/graphlib) for layout. The [run view](../../web/src/workflows/run-view.js) consumes scheduler events. Run `npm run build` followed by `OPENFAL_BOARD_CAPTURE=1 npx playwright test workflow` to repeat the captures and interaction checks. These screen checks leave actual GPU and paid calls to separate execution reviews.
+[Drawflow](https://github.com/jerosoler/Drawflow) owns wires and editor state. The [board adapter](../../web/src/workflows/board.js) uses [Dagre](https://github.com/dagrejs/dagre) and [Graphlib](https://github.com/dagrejs/graphlib) for layout. The [run view](../../web/src/workflows/run-view.js) consumes scheduler events.

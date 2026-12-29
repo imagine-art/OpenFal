@@ -1,15 +1,15 @@
 # From a model to finished media
 
-29 December 2026 · [Screens](local-screen-check.md) · [Hardware and Colab plans](runtime-options.md) · [Module sources](reuse-sources.md)
+[Screen guide](screen-guide.md) · [Where to run a job](runtime-options.md) · [Third-party notices](../THIRD_PARTY_NOTICES.md)
 
 ## Pick an execution path
 
 | Destination | How to start | Where the work runs |
 |---|---|---|
 | Static site | Open `#workflows`, select **Campaign sizes** and run. Or use **Landscape Studio** in `#sandbox`. | The browser renders procedural graphics, resizes, filters, compares and saves media. Portrait masks download a MediaPipe model on first use. |
-| Local model | Open the [local app](https://github.com/imagine-art/OpenFal/releases/latest) with ComfyUI, then choose **Pick the best available model**. | ComfyUI on this computer handles image inference. The test alone runs a small graph without a checkpoint. |
+| Local model | Open the [local app](https://github.com/imagine-art/OpenFal/releases/latest) with ComfyUI, then choose **Use the best model for my computer**. | ComfyUI on this computer handles image inference. |
 | Google GPU | Choose **Google Colab** from Sandbox or Products. Review the model, file size, memory estimate and license. Download and open the notebook in Colab. | Run cells interactively with an assigned GPU. Bring the output back through `#colab`. A notebook contains the prompt. The user supplies any required starting image in Colab. |
-| Provider | Start the runner with the selected [provider variable](../README.md#provider-keys). Review the destination and confirm generation. | fal, Replicate or ImagineArt processes the request. Credentials remain in the local process. Charges and retention depend on the provider. |
+| Provider | Start the runner with the selected [provider variable](provider-keys.md). Review the destination and confirm generation. | fal, Replicate or ImagineArt processes the request. Credentials remain in the local process. Charges and retention depend on the provider. |
 
 The static site can load remote media, schemas and the optional portrait mask. Opening a screen never starts a paid render. Use a local preview if your browser prevents a hosted page from reaching the paired runner. A GitHub Pages project path shares its origin with sibling projects. Use a trusted origin and browser profile.
 
@@ -46,7 +46,7 @@ The local and browser options use different models and can produce different res
 5. Results populate in sequence. Inspect an error on its own tile or reuse the configuration. **Stop remaining runs** prevents further submissions. Already submitted jobs may still run and incur charges. Check `#jobs` before retrying. Remote links can expire or block browser downloads.
 6. The latest twelve comparisons persist in IndexedDB, including prompts, references and result data or URLs. Remove private comparisons after use. Removing one does not erase a saved Asset or provider-side copy. Save an image to the editor or download media while available. Exported metadata can contain sensitive input text.
 
-The [public Sandbox](https://fal.ai/sandbox) informed the two-column comparison view and floating controls. Local history, charges, auth and the available models differ from a hosted account.
+See [Compare and keep results](sandbox/README.md) to save a gallery for later.
 
 ## Make a badge or a spoken message
 
@@ -84,7 +84,7 @@ The [archive module](../web/src/workflows/archive.js) uses [fflate](https://gith
 
 The [thirteen-step project](../web/src/workflows/local-film.json) uses a paired local app for pictures and video. Choose the recommended model during setup. Open **Local short film** and change the three text steps to describe your picture, the movement and the spoken line. The square image setting asks Z-Image Turbo to generate 768 × 768 pixels. The browser warms and enlarges the still, then crops a separate 16:9 reference for Wan. Kokoro generates speech. The final step replaces the soundtrack with that speech. The three downloads are the enlarged still, a WAV recording and the narrated movie.
 
-Use **Retry failed steps** if video generation fails. The image and speech can still finish. Changing the voice reuses finished motion while the project is open. The [tests](../tests/workflow-project.spec.js) exercise recovery and browser encoding with recorded inputs and simulated provider replies. The full local chain still needs a hardware run with both image and video models installed.
+Use **Retry failed steps** if video generation fails. The image and speech can still finish. Changing the voice reuses finished motion while the project is open. The complete workflow requires both image and video models. See [Wan setup](../runtime/workflows/VIDEO.md) for the video requirements.
 
 ## Build a video workflow
 
@@ -158,4 +158,4 @@ Use **Subject cutout** after any picture in Workflows. **Portrait cutout** keeps
 
 Open [Image Extender](https://imagine-art.github.io/OpenFal/#tools/image-extender), select a photo, change the frame shape and choose **Generate on my computer**. Describe the surroundings, then press **Apply**. Choose the automatic picture model during local setup. It uses a 512-pixel Z-Image Turbo reference and a mask, then restores the original photo at the requested resolution. This mode handles frames between 1:2 and 2:1. Local ComfyUI may retain its inputs and the result. Choose blur, color or transparent fill for an instant browser-only expansion.
 
-The selection and compositing path adapts the [OpenKrea region editor](https://github.com/imagine-art/OpenKrea/blob/main/src/tools/region.js) (Apache-2.0). A browser test uses a simulated model response that paints the whole frame and checks that the original center survives. This checks the wiring and preservation of the source. Output quality depends on the installed model and prompt.
+The selection and compositing path adapts the [OpenKrea region editor](https://github.com/imagine-art/OpenKrea/blob/main/src/tools/region.js) (Apache-2.0). [See an extended image](real-runs/README.md#extending-the-teapot) with the original center preserved. Output quality depends on the installed model and prompt.

@@ -1,0 +1,28 @@
+name: Suggest a feature
+description: Propose a change to a tool, workflow or the local runner.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a specific model, use the [model request form](https://github.com/imagine-art/OpenFal/issues/new?template=model.yml).
+        Only share examples that are safe to publish.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to make?
+      description: Tell us which tool you use and where you get stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change?
+      description: Walk through one example from input to finished result.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you handle this today?
+      description: Describe any workaround or alternative you have tried.

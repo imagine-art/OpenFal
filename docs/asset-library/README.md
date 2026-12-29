@@ -13,16 +13,8 @@
 - Open a picture to review its source request, related images and saved edits. **Reuse settings** restores available parameters in the Playground for review. The model starts only after you choose Run. If an older job used a reference, attach it again.
 - **Create local link** shares one picture with other browsers on the same computer. The paired app holds a copy in memory. Choose five, fifteen or sixty minutes. Revoke it early or close the local app to expire all links. The link cannot reach someone on a different computer. Use the original download to send them a file. Revoking a link cannot take back an existing copy.
 
-## Verification
+## Storage and downloads
 
-The public [asset guide](https://fal.ai/docs/platform-apis/v1/assets) describes browsing and source and tag filters. The hosted dashboard showed sign-in in the desktop and phone comparisons. This local screen follows the guide. The authenticated account layout could not be inspected. The phone drawer now leaves space above its Close button for confirmation and error messages. On desktop the detail panel opens alongside the grid. Gallery thumbnails keep the full image in view, including small pixel art.
+[Dexie](https://github.com/dexie/Dexie.js) supplies live storage and transactions. [fflate](https://github.com/101arrowz/fflate) packs downloads. The paired service checks image headers with [image-size](https://github.com/image-size/image-size) and validates message fields with [Zod](https://github.com/colinhacks/zod). The local preview uses the existing authenticated runner and in-memory expiry.
 
-[Dexie](https://github.com/dexie/Dexie.js) supplies live storage and transactions. [fflate](https://github.com/101arrowz/fflate) packs downloads. The paired service checks image headers with [image-size](https://github.com/image-size/image-size) and validates message fields with [Zod](https://github.com/colinhacks/zod). The local preview uses the existing authenticated runner and in-memory expiry. A separate public upload service would require a second host and send files off the device.
-
-Run these checks from the repository after installing dependencies.
-
-```sh
-npm run build
-node --test tests/assets.unit.mjs runtime/tests/asset-links.test.mjs
-npx playwright test tests/asset-library.spec.js
-```
+See [Image tools](../asset-editor/README.md) for cropping and saving a linked copy.

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Golden crown",
+  "nodes": [
+    { "id": 1, "type": "prompt", "x": 20, "y": 130, "prompt": "Small golden crown with red jewels" },
+    { "id": 2, "type": "sprite", "x": 316, "y": 130, "seed": 42 },
+    { "id": 3, "type": "filter", "x": 612, "y": 130, "model": "Warm" },
+    { "id": 4, "type": "pixelScale", "x": 908, "y": 130, "model": "512" },
+    { "id": 5, "type": "output", "x": 1204, "y": 130 }
+  ],
+  "edges": [
+    [1, 2],
+    [2, 3],
+    [3, 4],
+    [4, 5]
+  ]
+}

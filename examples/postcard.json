@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Mountain postcard",
+  "nodes": [
+    { "id": 1, "type": "prompt", "x": 20, "y": 260, "prompt": "A mountain lake at sunrise, soft pink skies" },
+    { "id": 2, "type": "browser", "x": 315, "y": 260, "seed": 500 },
+    { "id": 3, "type": "prompt", "x": 315, "y": 36, "prompt": "A day above the clouds\nFirst light on the lake" },
+    { "id": 4, "type": "clip", "x": 610, "y": 128, "ratio": "16:9", "seconds": 3, "format": "auto" },
+    { "id": 5, "type": "output", "x": 610, "y": 518 },
+    { "id": 6, "type": "videoOutput", "x": 906, "y": 128 }
+  ],
+  "edges": [
+    [1, 2],
+    [3, 4],
+    [2, 4, 2],
+    [2, 5],
+    [4, 6]
+  ]
+}

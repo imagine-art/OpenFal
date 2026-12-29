@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/imagine-art/OpenFal/security/advisories/new
+    about: Share security concerns directly with the maintainers.
+  - name: Read the OpenFal manual
+    url: https://github.com/imagine-art/OpenFal/blob/main/docs/README.md
+    about: Find setup instructions, tool guides and troubleshooting steps.
+  - name: Ask the community
+    url: https://discord.gg/ETFn9MzWvG
+    about: Get help with models, workflows and setup on Discord.
