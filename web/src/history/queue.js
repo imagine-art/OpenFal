@@ -292,7 +292,7 @@ export function mountQueue(root, { operations, output, showModel }) {
         cancelSent ||
         !confirm(
           endpoint.startsWith('local/')
-            ? 'Cancel this waiting job?'
+            ? 'Cancel this job? A render that has started will be stopped.'
             : 'Ask fal to cancel this request? Work already running may still finish and incur charges.',
         )
       )

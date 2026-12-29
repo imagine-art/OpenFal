@@ -156,7 +156,7 @@ export function livePanel({ runner, signal, note, handle }, show, refresh) {
           <div class="oc-actions">
             <button class="oc-main" ?disabled=${busy}>Send prompt</button>
             ${busy || ws ? html`<button type="button" @click=${() => { disconnect(); refresh().catch((e) => note(e.message)); show() }}>Disconnect stream</button>` : ''}
-            ${busy && id && history.at(-1) !== 'IN_PROGRESS' ? html`<button type="button" @click=${handle(() => runner.control({ action: 'cancel', id }))}>Cancel waiting job</button>` : ''}
+            ${busy && id ? html`<button type="button" @click=${handle(() => runner.control({ action: 'cancel', id }))}>Cancel job</button>` : ''}
           </div>
         </form>`}
       <p role="status">${ready ? 'Socket connected · ' : ''}${history.join(' → ') || (busy ? 'Connecting…' : '')}</p>

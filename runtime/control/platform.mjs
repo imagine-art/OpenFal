@@ -69,6 +69,8 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
   let trial, active = false,
     closed = false,
     wake
+  // Jobs rendering on this computer, so that they can be asked to stop.
+  const running = new Map()
   const detail = (name, rev) => one('SELECT * FROM releases WHERE name=? AND rev=?', name, rev)
   const logs = logDrain(hookOptions)
   const hooks = webhooks(db, { ...hookOptions, notify })
@@ -111,20 +113,31 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     }
   }
   async function start(job, c, worker) {
-    if (!worker) active = true
+    const controller = worker ? undefined : new AbortController()
+    if (controller) {
+      active = true
+      running.set(job.id, controller)
+    }
     run("UPDATE jobs SET status='running', started=?, worker=? WHERE id=?", Date.now(), worker, job.id)
     event(job.id, 'running')
     try {
       const input = JSON.parse(job.body)
-      const image = worker ? await pool.run(worker, c, input, job.id) : await execute(c.engine, releaseInput(c, input))
+      const image = worker
+        ? await pool.run(worker, c, input, job.id)
+        : await execute(c.engine, releaseInput(c, input), controller.signal)
       if (closed) return
       run("UPDATE jobs SET status='completed',image=?,finished=? WHERE id=?", image, Date.now(), job.id)
       event(job.id, 'completed')
     } catch (e) {
       if (closed) return
-      run("UPDATE jobs SET status='failed',error=?,finished=? WHERE id=?", e.message, Date.now(), job.id)
-      event(job.id, 'failed')
+      // The renderer rejects with the abort reason only once it has really stopped. Any other
+      // error, including a stop that could not be confirmed, is reported as a failure.
+      const stopped = controller?.signal.aborted && e === controller.signal.reason
+      const status = stopped ? 'cancelled' : 'failed'
+      run('UPDATE jobs SET status=?,error=?,finished=? WHERE id=?', status, stopped ? null : e.message, Date.now(), job.id)
+      event(job.id, status)
     } finally {
+      running.delete(job.id)
       if (!worker) active = false
       schedule()
     }
@@ -198,7 +211,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
         jobs: all(
           `SELECT j.id,name,rev,submitted,started,finished,status,error,worker,c.state AS recovery,c.checked
            FROM jobs j LEFT JOIN recovery_checks c USING(id) ORDER BY submitted DESC,j.rowid DESC LIMIT 200`,
-        ),
+        ).map((job) => (running.get(job.id)?.signal.aborted ? { ...job, stopping: true } : job)),
         events: hooks.recent(),
         logDrain: logs?.status,
         webhook: hooks.enabled,
@@ -272,19 +285,28 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     result({ id }) {
       const job = one('SELECT * FROM jobs WHERE id=?', z.uuid().parse(id))
       if (!job) throw Error('Unknown request.')
-      return { ...job, body: JSON.parse(job.body) }
+      return { ...job, body: JSON.parse(job.body), ...(running.get(id)?.signal.aborted && { stopping: true }) }
     },
     cancel({ id }) {
       if (
-        !run(
+        run(
           "UPDATE jobs SET status='cancelled',finished=? WHERE id=? AND status='queued'",
           Date.now(),
           z.uuid().parse(id),
         ).changes
-      )
-        throw Error('Only waiting jobs can be cancelled.')
-      event(id, 'cancelled')
-      return { id }
+      ) {
+        event(id, 'cancelled')
+        return { id }
+      }
+      // A running job stays 'running' until the renderer confirms that it stopped.
+      const controller = running.get(id)
+      if (controller) {
+        controller.abort()
+        return { id, stopping: true }
+      }
+      if (one("SELECT id FROM jobs WHERE id=? AND status='running'", id))
+        throw Error('This job is running on another worker and cannot be cancelled from here.')
+      throw Error('Only waiting or running jobs can be cancelled.')
     },
     remove({ id }) {
       if (

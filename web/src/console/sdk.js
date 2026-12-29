@@ -93,7 +93,7 @@ export async function sdkPanel(ctx, bar, snippet, legacy) {
           ${snippet('python3 runtime/sdk/openfal.py info\npython3 runtime/sdk/openfal.py submit --input \'{"prompt":"' +
             prompt + '"}\'')}
           <p>Replace JOB_ID with the returned request ID. Use cancel instead of result to stop a waiting
-            request if you granted cancellation.</p>
+            or running request if you granted cancellation.</p>
           ${snippet('python3 runtime/sdk/openfal.py status JOB_ID\npython3 runtime/sdk/openfal.py result JOB_ID')}
         </details>
         <details>

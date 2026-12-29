@@ -304,7 +304,7 @@ export async function operator(ctx) {
               <h4>Local queue API</h4>
               <p>
                 The submission returns status, cancel and result URLs. Send the same Authorization header
-                when checking status or fetching a result with GET. Use PUT to cancel a waiting job.
+                when checking status or fetching a result with GET. Use PUT to cancel a waiting or running job.
               </p>
               ${snippet('curl ' + runnerURL.origin + '/local/' + a.name + ' -H "Authorization: Key $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ prompt: 'A pine forest' }) + String.fromCharCode(39))}
               <p>For Node.js, save this as <code>example.mjs</code> in the OpenFal folder and run <code>node example.mjs</code>.</p>
@@ -315,6 +315,8 @@ export async function operator(ctx) {
       )}`
   }
   const live = view === 'local' && livePanel(ctx, show, refresh)
+  // A job on another worker can only be cancelled while it waits.
+  const canCancel = (job) => job.status === 'queued' || (job.status === 'running' && !job.worker && !job.stopping)
   function show() {
     if (signal.aborted) return
     const jobs = data.jobs.filter(j => (!state || j.status === state) &&
@@ -342,7 +344,8 @@ export async function operator(ctx) {
           html`<div class="oc-entry">
             <b>${j.name} v${j.rev}</b><span>${when(j.submitted)}</span><span>${j.status}</span>
             ${recoveryPanel(j, action)}
-            ${j.status === 'queued' ? html`<button @click=${action('cancel', { id: j.id })}>Cancel</button>` : ''}
+            ${canCancel(j) ? html`<button @click=${action('cancel', { id: j.id })}>Cancel</button>` : ''}
+            ${j.stopping ? html`<span>Stopping…</span>` : ''}
             <button
               @click=${handle(async () => {
                 window.history.replaceState(null, '', '#' + view + '/' + j.id)
@@ -392,7 +395,8 @@ ${result.error || ''}</pre>
                     </div>`
                   : ''
               }
-              ${result.status === 'queued' ? html`<button @click=${action('cancel', { id: result.id })}>Cancel waiting job</button>` : ''}
+              ${canCancel(result) ? html`<button @click=${action('cancel', { id: result.id })}>Cancel job</button>` : ''}
+              ${result.stopping ? html`<p role="status">Stopping the render…</p>` : ''}
               ${finished ? html`<div class="oc-actions">
                 ${active ? html`<button ?disabled=${submitting} @click=${handle(() => {
                   if (confirm('Submit another job with the same input and workers? The original job may still finish.'))
