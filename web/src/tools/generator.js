@@ -10,7 +10,8 @@ import { followsFrame, generatorRequest } from './generator-contract.js'
 import { endpointFor, samples } from './generator-catalog.js'
 import { mountWan } from './wan-panel.js'
 import { mountVideo } from './video.js'
-import { mountClip } from './film-editor.js'
+import { editFilm } from './film-editor.js'
+import { mountCaptionTool } from './caption-tool.js'
 import { imageHeader, imageGuide, gallery, initGallery } from './generator-guide.js'
 import './generator-layout.css'
 import { storyPreview } from './generator-tour.js'
@@ -342,7 +343,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       },
       { once: true },
     )
-    mountClip(root, signal)
+    mountCaptionTool(root, signal, editFilm)
     mountVideo(root, runner, signal)
     startWan = mountWan(root, runner, signal, () => source)
     const extra = document.createElement('details')
