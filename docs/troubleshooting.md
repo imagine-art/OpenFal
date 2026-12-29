@@ -2,7 +2,7 @@
 
 [OpenFal manual](README.md) · [Getting started](getting-started.md) · [Get help](../SUPPORT.md)
 
-If a paid request appears stuck, [check the existing job](#a-hosted-job-timed-out) before submitting again. For a quick check of the browser itself, open [Landscape Studio](https://imagine-art.github.io/OpenFal/#playground/browser) and select **Try an example → Run**. That path needs no model or runner.
+If a paid request appears stuck, [check the existing job](#a-hosted-job-timed-out) before submitting again. For a quick check of the browser itself, open [Landscape Studio](https://imagine-art.github.io/OpenFal/#playground/browser) and select **Try an example → Make postcard**. That path needs no model or runner.
 
 ## The desktop app won't open
 
@@ -36,7 +36,7 @@ If a paid request appears stuck, [check the existing job](#a-hosted-job-timed-ou
 
 ## The provider doesn't appear
 
-Check **Choose a model → Use my provider**. If the service shows **Explore** instead of **Key added**, confirm that the [correct variable](provider-keys.md) was set in the runner process. When using a file, launch with `node --env-file=.env runtime/server.mjs` from the repository root. Restart and pair again after changing the key.
+Check **Choose a model → Use my provider**. If the service shows **Key needed**, check the [provider settings](provider-keys.md). For ImagineArt, open **Start with provider** and use the tab the launcher opens. For fal or Replicate with a standalone runner, check the key in the runner environment or start it with `node --env-file=.env runtime/server.mjs` from the repository root. Restart and pair again after changing the key.
 
 If **Key added** appears but requests fail, check provider access, available credit and the selected model. If a credential was shared by mistake, revoke it with the provider.
 

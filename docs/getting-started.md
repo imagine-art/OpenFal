@@ -5,7 +5,7 @@
 ## Make your first image
 
 1. Open [Landscape Studio](https://imagine-art.github.io/OpenFal/#playground/browser). If the setup dialog is open, choose **Try a landscape**.
-2. Enter `Forest in the mist`, choose **3:2**, set **Seed** to `42` and select **Run**.
+2. Enter `Forest in the mist`, choose **3:2**, set **Seed** to `42` and select **Make postcard**.
 3. Change just the seed to `43` and run again. The terrain changes. Try `Moonlit ocean` or **Try an example** for another prompt.
 4. Select **Download** under the result to save a PNG. **Edit image** opens the result in the editor.
 

@@ -45,7 +45,7 @@ npm ci --prefix runtime --ignore-scripts
 npm test --prefix runtime
 ```
 
-The tests use local fixtures, mock requests and a temporary loopback port. For the Python, JavaScript and MCP integration checks in a clean checkout, see [release checks](../README.md#github-pages-and-tests).
+The tests use local fixtures, mock requests and a temporary loopback port. See [the contributing guide](../CONTRIBUTING.md#check-your-change) for the full set of studio and runner checks.
 
 ## Override one module in an embedding application
 

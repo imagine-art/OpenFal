@@ -14,7 +14,7 @@ Each guide links to the web studio. If you use a local copy, open the same tool 
 | Compare results or run a notebook | [Sandbox](sandbox.md) · [Google Colab](colab.md) |
 | Combine steps into a project | [Workflow templates](templates.md) · [Workflows](workflows.md) |
 | Reopen pictures and find jobs | [History](history.md) · [Assets](assets.md) · [Requests](requests.md) · [Queue](queue.md) |
-| Prepare a labeled dataset | [Training](training.md) |
+| Prepare a dataset or train a LoRA | [Local and hosted training](training.md) |
 
 ## Photos, audio and 3D
 
@@ -40,6 +40,6 @@ Check **Run with** before generating. The named fal models use a [provider key](
 
 | Task | Guides |
 | --- | --- |
-| Check usage and estimate costs | [Dashboard and analytics](dashboard.md) · [Pricing](pricing.md) · [Spending controls](spending.md) |
+| Check usage and estimate costs | [Dashboard and analytics](dashboard.md) · [Models and rates](pricing.md) · [Spending controls](spending.md) |
 | Run an endpoint on your computer | [Compute](compute.md) · [Serverless](serverless.md) · [Deployments](deployments.md) · [Local queue](local.md) |
 | Connect other programs | [API keys](keys.md) · [Webhooks](hooks.md) · [MCP](mcp.md) · [Local API](../api.md) |

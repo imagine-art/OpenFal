@@ -26,7 +26,7 @@ In **Choose model → Advanced connection settings**, paste the temporary token 
 
 To configure a provider or change the ComfyUI location, copy [`.env.example`](../.env.example) to `.env` in the repository root, fill in only the settings you need and restart the runner. Keep credentials out of the web build. The runner stores its database at `~/.openfal/control.sqlite` by default. Stop it before backing up that directory.
 
-See the [runner guide](../runtime/README.md) for model setup and supported providers.
+Use [Start with provider](provider-keys.md) for ImagineArt. A Docker or static copy can browse [rates](tools/pricing.md), but the studio requires the launcher to send an ImagineArt job. For additional workers or a cluster, see [operator settings](operator.md#workers-and-cloud-machines).
 
 ## Publish the static site
 

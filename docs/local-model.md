@@ -29,7 +29,7 @@ Z-Image Turbo downloads about 12.2 GB across three files. The installer checks e
 
 ## Make a picture
 
-In **Playground**, check that **ComfyUI** and your model are selected. Try `A blue enamel teapot on a sunny kitchen windowsill`. With Z-Image Turbo, start with **Quick preview**. Select **Run**, then **Download**. For a variation, attach a PNG, JPEG or WebP up to 8 MiB as a **Reference image**. A lower **Redraw strength** preserves more of the input.
+In **Playground**, check that **ComfyUI** and your model are selected. Try `A blue enamel teapot on a sunny kitchen windowsill`. With Z-Image Turbo, start with **Quick preview**. Select **Make image**, then **Download**. For a variation, attach a PNG, JPEG or WebP up to 8 MiB as a **Reference image**. A lower **Redraw strength** preserves more of the input.
 
 ComfyUI can keep input files and outputs on disk. Download any result you want to keep separately. Local video uses different models and setup steps. See [Wan video](../runtime/workflows/VIDEO.md) or [LTX video](../runtime/README.md#local-video).
 

@@ -1,11 +1,12 @@
-# Pricing
+# Models and rates
 
-[Open Pricing in the studio](https://imagine-art.github.io/OpenFal/#rates) · [All tools](README.md)
+[Open Models and rates](https://imagine-art.github.io/OpenFal/#rates) · [All tools](README.md)
 
-Estimate a workload before submitting it.
+Compare a batch without submitting a job or entering a key.
 
-1. Enter **Hours** to compare example GPU costs. Change **Output units** to estimate model costs. Check each row's unit, since one image and one second of video are different measures.
-2. For a specific fal request, [connect a provider key](../provider-keys.md) and select **Open estimator**.
-3. Enter the endpoint and its JSON input. **Get estimate** sends that input to fal for a quote. It does not start generation.
+1. Search for a model, maker or provider. Use **Task** and **Resolution** to narrow the results.
+2. Set **Batch size**. For video, enter **Seconds per clip** and **Reference video seconds**. Only models that bill for reference footage add those seconds.
+3. Compare matching settings and units. **Cheapest** excludes approximate prices marked ≈. Check whether ImagineArt rates are live or saved, then see **Sources** for the comparison date.
+4. Select an ImagineArt settings row to open that model. Review the price again in the [local app](../provider-keys.md) before approving generation.
 
-The calculator uses example rates. Confirm current prices with the provider. To monitor estimated spending in this browser, set up [Spending controls](spending.md).
+For a fal quote, [connect a fal key](../provider-keys.md) and open [Estimate a request](https://imagine-art.github.io/OpenFal/#estimate). Enter the endpoint and JSON input. **Get estimate** sends those inputs to fal without starting generation. For hardware costs, see [Compute](compute.md).
