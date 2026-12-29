@@ -45,7 +45,7 @@ test('paired hosted API console validates, retries, downloads and confirms accou
     const response = host.locator('.pa-response')
     const choose = async action => {
       await page.evaluate(id => { location.hash = 'platform/' + id }, action)
-      await expect(host.getByLabel('Action', { exact: true })).toHaveValue(action)
+      await expect(host.getByRole('combobox', { name: 'Action', exact: true })).toHaveValue(action)
     }
     const submit = host.locator('.pa-layout button[type=submit]')
     await expect(submit).toBeVisible()

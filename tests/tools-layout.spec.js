@@ -20,16 +20,16 @@ const screens = [
 ]
 const guideTops = {
   'minimax-h3-image': [
-    [1980, 3729, 4986, 6728, 9466, 10520, 11816, 13063, 13580],
-    [1965, 3405, 4339, 6727, 10123, 11628, 12488, 13451, 13764],
+    [2041, 3806, 5080, 6837, 9563, 10598, 11894, 13143, 13666],
+    [2079, 3544, 4488, 6843, 10290, 11777, 12580, 13580, 13939],
   ],
   'kling-image-4': [
-    [2005, 5105, 6180, 10040, 11358, 12515, 13762, 14280],
-    [1985, 4695, 6313, 11792, 12669, 13913, 14838, 15152],
+    [2066, 5263, 6335, 10160, 11442, 12605, 13854, 14377],
+    [2098, 4870, 6477, 11939, 12761, 14013, 15013, 15371],
   ],
   'mai-image-2.7': [
-    [2005, 5077, 6088, 9743, 11000, 12602, 13740, 14257],
-    [1985, 4652, 6158, 11227, 12038, 14257, 15105, 15419],
+    [2066, 5243, 6279, 9904, 11113, 12726, 13865, 14388],
+    [2098, 4805, 6292, 11362, 12165, 14374, 15257, 15616],
   ],
 }
 
@@ -52,7 +52,10 @@ for (const tool of generators.filter((item) => !item.video)) {
       const spec = editors[slug]
       const [x, y, width] = phone ? spec.phone : spec.desktop
       const prompt = root.getByLabel('Image prompt')
-      const button = root.getByRole('button', { name: 'Generate image', exact: true })
+      // The general image maker starts with ImagineArt, which shows a price first.
+      const button = root.getByRole('button', {
+        name: slug === 'ai-image-generator' ? 'Review price ↗' : 'Generate image', exact: true,
+      })
       const input = await prompt.boundingBox(),
         submit = await button.boundingBox()
       expect(Math.abs(input.x - x)).toBeLessThan(3)
@@ -79,20 +82,25 @@ for (const tool of generators.filter((item) => !item.video)) {
         '#detail/' + encodeURIComponent(tool.reference) + '/api',
       )
       await root.getByRole('button', { name: 'Remove image' }).click()
+      if (slug === 'ai-image-generator') {
+        await expect(root.locator('.fg-model a')).toHaveAttribute('href', '#imagineart/image')
+        await root.getByLabel('Generation engine').selectOption('fal')
+        await expect(root.getByRole('button', { name: 'Generate image', exact: true })).toBeVisible()
+      }
       await expect(root.locator('.fg-model a')).toHaveAttribute(
         'href',
         '#detail/' + encodeURIComponent(tool.endpoint),
       )
       if (slug === 'ai-image-generator') {
         const starts = phone
-          ? [1668, 4288, 5119, 10889, 11883, 13487, 14280, 15598, 16558, 16872, 20498]
-          : [1476, 4549, 5353, 9730, 11058, 12158, 13396, 14584, 15817, 16334, 18675]
+          ? [1787, 4378, 5315, 11078, 12066, 13661, 14443, 15761, 16692, 17051, 20758]
+          : [1538, 4645, 5521, 9890, 11219, 12303, 13512, 14715, 15950, 16473, 18893]
         const positions = await root
           .locator('.fg-guide > section')
           .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top + scrollY))
         expect(positions).toHaveLength(starts.length)
         positions.forEach((position, i) => {
-          expect(Math.abs(position - starts[i])).toBeLessThan(phone ? 95 : 60)
+          expect(Math.abs(position - starts[i]), JSON.stringify(positions)).toBeLessThan(phone ? 95 : 60)
         })
         const gallery = root.locator('.fg-gallery')
         await expect(gallery.locator('img')).toHaveCount(10)
@@ -115,7 +123,7 @@ for (const tool of generators.filter((item) => !item.video)) {
           .locator('.fg-guide > section')
           .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top + scrollY))
         expect(actual).toHaveLength(expected.length)
-        actual.forEach((y, i) => expect(Math.abs(y - expected[i])).toBeLessThan(i < 3 ? 48 : 125))
+        actual.forEach((y, i) => expect(Math.abs(y - expected[i]), JSON.stringify(actual)).toBeLessThan(i < 3 ? 48 : 125))
         const film = root.locator('.fg-tour video')
         await expect(film).toHaveJSProperty('muted', true)
         await root.getByLabel('Unmute example').click()
@@ -185,7 +193,7 @@ test('ai-image-generator · private project brief and copy actions', async ({ pa
 const moviePages = {
   'flux-video': [[269, 281, 902, 364], [25, 382, 340, 501], 3, 9],
   'minimax-h3-max': [[269, 281, 902, 364], [25, 382, 340, 501], 2, 13],
-  'grok-imagine-free': [[345, 281, 826, 393], [93, 346, 272, 477], 1, 10],
+  'grok-imagine-free': [[345, 281, 826, 393], [93, 346, 272, 512], 1, 10],
   'seedance-2.0-free': [[269, 348, 902, 431], [25, 394, 340, 513], 2, 8],
   'seedance-2.5-free': [[269, 348, 902, 431], [25, 370, 340, 489], 2, 8],
   'ai-video-generator': [[401, 602, 401, 596], [25, 392, 340, 436], 6, 7],
@@ -271,7 +279,8 @@ for (const [slug, spec] of Object.entries(moviePages))
         )
       } else {
         const selector = root.getByLabel('Video model', { exact: true })
-        await expect(selector.locator('option')).toHaveCount(slug === 'ugc' ? 2 : 6)
+        await expect(selector.locator('option')).toHaveCount(slug === 'ugc' ? 3 : 7)
+        await expect(selector.locator('option').first()).toHaveText('ImagineArt · Official')
         await selector.selectOption({ index: 1 })
         if (slug === 'ugc') {
           const reel = root.locator('.fm-reel')
@@ -358,7 +367,7 @@ test('ugc · review preserves the reference in a local draft for either provider
   })
   for (const [index, key] of ['reference_image_urls', 'image_urls'].entries()) {
     await page.goto('/#tools/ugc')
-    await page.getByLabel('Video model', { exact: true }).selectOption({ index })
+    await page.getByLabel('Video model', { exact: true }).selectOption({ index: index + 1 })
     await page.getByLabel('Product photo', { exact: true }).setInputFiles('docs/real-runs/subjects/portrait.jpg')
     await page.getByLabel('Video prompt', { exact: true }).fill('Turn the bottle toward the window.')
     await page.getByRole('button', { name: 'Review in Playground' }).click()

@@ -135,7 +135,7 @@ test('pair, consent, install, select checkpoint, attach image, submit and isolat
     image: fakeImage,
     strength: 0.65,
   })
-  for (const provider of ['fal', 'replicate', 'imagineart']) {
+  for (const provider of ['fal', 'replicate']) {
     await page.locator('#change').click()
     await page.locator('#catalog button:has(.' + provider + ')').click()
     await expect(page.locator('#cost')).toContainText('fees apply')
@@ -144,6 +144,14 @@ test('pair, consent, install, select checkpoint, attach image, submit and isolat
     else await expect(page.locator('#status')).toContainText('Completed')
     expect(requests.at(-1)).toEqual({ provider, prompt: await page.locator('#prompt').inputValue() })
   }
+  // ImagineArt shows its price and settings on a page of its own before anything is sent.
+  const sent = requests.length
+  await page.locator('#change').click()
+  await page.locator('#catalog button:has(.imagineart)').click()
+  await expect(page).toHaveURL(/#imagineart/)
+  await expect(page.locator('#imagineart')).toBeVisible()
+  expect(requests).toHaveLength(sent)
+  await page.goto('/#playground/fal')
   await page.locator('#connect').click()
   await page.locator('#disconnect').click()
   await page.locator('#close').click()

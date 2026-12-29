@@ -15,10 +15,10 @@ for (const width of [390, 1440]) {
     await page.goto('/#templates')
     const root = page.locator('.tp')
     const cards = root.locator('.tp-card')
-    await expect(cards).toHaveCount(15)
+    await expect(cards).toHaveCount(17)
     await expect
       .poll(() => root.locator('.tp-card img').evaluateAll((all) => all.filter((n) => n.naturalWidth).length))
-      .toBe(15)
+      .toBe(17)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toEqual(width)
     await root.getByRole('button', { name: 'More ›' }).click()
     await expect(root.locator('.tp-grid').first().locator('article')).toHaveCount(6)

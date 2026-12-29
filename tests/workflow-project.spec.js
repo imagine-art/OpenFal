@@ -240,13 +240,19 @@ test('all connected image and motion starters reach output with deterministic pr
       if (current === 'deployment')
         await root.getByLabel('Local endpoint', { exact: true }).selectOption('mountains')
       if (current === 'localEdit') await root.getByLabel('Image size', { exact: true }).selectOption('tall')
-      if (!['comfyui', 'deployment'].includes(current)) {
+      if (!['comfyui', 'deployment', 'imagineart'].includes(current)) {
         page.once('dialog', (d) => d.dismiss())
         await root.locator('[data-run]').click()
         expect(calls).toEqual([])
         page.once('dialog', (d) => d.accept())
       }
       await root.locator('[data-run]').click()
+      if (current === 'imagineart') {
+        // Paid ImagineArt steps run only from the app, not from a browser paired by hand.
+        await expect(root.getByRole('status')).toContainText('Open the app to use your key')
+        expect(calls).toEqual([])
+        return
+      }
       await expect(root.getByRole('status')).toContainText('Completed · 1 output', { timeout: 10000 })
       expect(calls.length).toBeGreaterThan(0)
       if (current === 'localEdit')

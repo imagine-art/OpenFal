@@ -13,6 +13,7 @@
 .nested-fields button { margin: 3px; white-space: normal; padding: 6px 9px; }
 .nested-fields footer { display: flex; justify-content: flex-end; position: sticky; bottom: 0; background: white; }
 .nested-fields [role=alert] { color: #912125; }
+.nested-fields [role=alert]:empty { display: none; }
 /* JSON Editor leaves its first message in place even with show_errors 'never'.
    The dialog reports problems itself when you apply. */
 .nested-fields .errmsg { display: none; }
