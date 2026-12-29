@@ -27,6 +27,11 @@ The first stable release. OpenFal is free and open source under Apache 2.0.
 - Workflows that share a name are both kept. ([#17](https://github.com/imagine-art/OpenFal/pull/17))
 - Unsaved picture details no longer carry over to the next picture. ([#19](https://github.com/imagine-art/OpenFal/pull/19))
 - A video with new sound is cut at the length of its picture.
+- Audio projects save again.
+- The image editor works on phones and opens a picture dropped while it is still loading.
+- Every picture of a run is shown, even when two are identical.
+- A move on the timeline is undone in one step.
+- The build works on Windows with the default Git settings. ([#21](https://github.com/imagine-art/OpenFal/pull/21))
 
 [Everything since the last release](https://github.com/imagine-art/OpenFal/compare/studio-2026.12.29.2...v1.0.0)
 
