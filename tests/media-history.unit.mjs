@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { editHistory } from '../web/src/media/edit-history.js'
 
+// The shortcut handler compares its scope with the page itself.
+globalThis.document ??= new EventTarget()
+
 function editor(saved) {
   const scope = new EventTarget(), controls = new AbortController()
   const undo = { click() { this.onclick() } }, redo = { click() { this.onclick() } }
