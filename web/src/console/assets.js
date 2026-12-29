@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit-html'
+import { keyed } from 'lit-html/directives/keyed.js'
 import { liveQuery } from 'dexie'
 import { db, list, when } from './store.js'
 import { fileData } from './file-data.js'
@@ -453,7 +454,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
                 ${all.length ? 'No matches. Try another folder or filter.' : 'No images here yet. Upload a picture or run a model in the Playground.'}
               </p>`
         }
-        ${focus ? detail(focus) : nothing}
+        ${focus ? keyed(focus.id, detail(focus)) : nothing}
       </div>`,
     )
   }
