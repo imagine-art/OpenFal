@@ -2,12 +2,14 @@ name: Studio checks
 on:
   push:
     branches: [next]
+  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: studio-checks-${{ github.ref }}
+  group: studio-checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

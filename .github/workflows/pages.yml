@@ -1,6 +1,5 @@
 name: OpenFal Pages
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -10,7 +9,12 @@ permissions:
 
 jobs:
   check:
+    uses: ./.github/workflows/check.yml
+  build:
+    needs: check
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,19 +24,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm ci --prefix runtime --ignore-scripts
-      - run: node --test tests/*.unit.mjs
-      - run: npm test --prefix runtime
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - run: npm run build
       - run: node docs/build-screen-guide.mjs --site
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: dist
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: check
+    if: github.ref == 'refs/heads/main'
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write

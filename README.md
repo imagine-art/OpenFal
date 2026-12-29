@@ -56,6 +56,8 @@ npm ci && npm start
 
 **Docker.** From the checkout, run `docker compose up --build` and open `http://127.0.0.1:8080`. [Self-hosting](docs/self-hosting.md) explains how to connect a runner.
 
+**Job server.** Want one API for your own scripts, a second GPU computer and provider models? Run the [job server](apps/job-server/README.md). It needs only Node.
+
 ### Provider keys
 
 Open **Start with provider** in the desktop download. Select a service and paste your key at the masked terminal prompt. The [local runner](docs/provider-keys.md) keeps it for that session. Open **ImagineArt** in the local app to pick a task and review the cost before sending a request. For the fal and Replicate shortcuts, choose FLUX.1 Schnell.
