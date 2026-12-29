@@ -1,6 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assetName, browse, folderName, parents, byDay } from '../web/src/console/asset-model.js'
+import { assetName, browse, folderName, parents, byDay, updateTags } from '../web/src/console/asset-model.js'
+
+test('batch tags use filter matching, retain other labels and enforce the per-picture limit', () => {
+  const tagged = updateTags('Snow, blue', 'BLUE, Review, review, Ｓｎｏｗ, , Oak', false)
+  assert.equal(tagged, 'Snow, blue, Review, Oak')
+  assert.equal(updateTags(tagged, 'review, SNOW', true), 'blue, Oak')
+  assert.equal(updateTags('blue', 'BLUE', true), '')
+  assert.equal(updateTags('', 'One, Two', false), 'One, Two')
+  assert.throws(() => updateTags('old', ' , , ', true), /at least one/)
+  assert.throws(() => updateTags('x'.repeat(140), 'new', false), /140/)
+})
 const items = [
   { id: 'a', name: 'First light', tags: 'Snow, blue', folder: 'Winter', at: Date.now(), request: 'r' },
   {

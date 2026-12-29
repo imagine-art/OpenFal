@@ -5,7 +5,7 @@ import { db, list, when } from './store.js'
 import { fileData } from './file-data.js'
 import { collectionLinks } from './collection-links.js'
 import { archive } from './image-archive.js'
-import { folderName, assetName, browse, byDay, parents } from './asset-model.js'
+import { folderName, assetName, browse, byDay, parents, updateTags } from './asset-model.js'
 import './assets.css'
 
 export async function assets({ paint, handle, id, prefill, runner, signal, note, root }) {
@@ -173,18 +173,34 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     await db.assets.delete(item.id)
     if (drawerId === item.id) choose(null)
   }
-  async function move(event) {
-    const target = folderName(new FormData(event.target).get('destination'), all)
+  async function editSelected(update) {
     const ids = [...selected]
     await db.transaction('rw', db.assets, async () => {
       const found = await db.assets.bulkGet(ids)
       if (found.some((x) => !x)) throw Error('A picture has moved or been removed. Select it again.')
-      await db.assets.bulkPut(found.map((a) => ({ ...a, folder: target })))
+      await db.assets.bulkPut(found.map(update))
     })
+    return ids.length
+  }
+  async function tagPictures(event) {
+    const form = event.target
+    const input = new FormData(form).get('tags')
+    const remove = event.submitter?.value === 'remove'
+    const count = await editSelected((item) => ({
+      ...item,
+      tags: updateTags(item.tags || '', input, remove),
+    }))
+    if (signal.aborted) return
+    form.reset()
+    note('Updated tags on ' + count + (count === 1 ? ' picture.' : ' pictures.'))
+  }
+  async function move(event) {
+    const target = folderName(new FormData(event.target).get('destination'), all)
+    const count = await editSelected((a) => ({ ...a, folder: target }))
     selected.clear()
     selecting = false
     options.folder = target
-    note('Moved ' + ids.length + ' to ' + target)
+    note('Moved ' + count + ' to ' + target)
     show()
   }
   async function upload(e) {
@@ -423,6 +439,12 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
                   maxlength="80"
                 />
                 <button ?disabled=${!chosen.length}>Move</button>
+              </form>
+              <form class="oc-actions oa-move" @submit=${handle(tagPictures)}>
+                <input name="tags" aria-label="Tags for selected pictures" placeholder="Tags, separated by commas"
+                  required maxlength="140" />
+                <button ?disabled=${!chosen.length}>Add tags</button>
+                <button value="remove" ?disabled=${!chosen.length}>Remove tags</button>
               </form>`
             : nothing
         }
