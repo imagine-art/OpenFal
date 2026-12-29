@@ -6,6 +6,7 @@ import { db, exportJSON } from '../console/store.js'
 import { address, hostedBody, inputFields, runInput, toHosted, withFallback } from './hosted-document.js'
 import { describe, runningSteps } from './events.js'
 import { template } from './graph.js'
+import { draftName } from './saved.js'
 import './versions.css'
 
 const drafts = new Dexie('openfal-hosted-drafts')
@@ -34,7 +35,7 @@ export function hosted(root, { runner, modules, snapshot, findAsset = (id) => db
   dialog.className = 'wf-versions wf-hosted'
   dialog.setAttribute('aria-label', 'Hosted workflows')
   root.append(dialog)
-  let project, history, busy, streaming, job, message = '', saved = [], results = [], query, cursor, events = []
+  let project, opened, history, busy, streaming, job, message = '', saved = [], results = [], query, cursor, events = []
   const cancellations = new Map()
   const ready = () => runner.status?.providers?.includes('fal')
   async function cancel(step) {
@@ -99,6 +100,7 @@ export function hosted(root, { runner, modules, snapshot, findAsset = (id) => db
       remote: remote && { ...remote, original: pretty(body.contents) },
     }
     events = []
+    opened = undefined
     history.reset()
     draw()
   }
@@ -123,7 +125,9 @@ export function hosted(root, { runner, modules, snapshot, findAsset = (id) => db
     if (!confirm('Create a workflow ' + visibility + '? Its definition includes all fixed settings, links and any embedded media.')) return
     const inputs = parse(project.inputs)
     const { workflow } = await platform('createWorkflow', {}, body)
+    const draft = opened
     select(workflow, inputs, { path: workflow.user_nickname + '/' + workflow.name, shared: workflow.is_public })
+    opened = draft
     note('Created ' + project.remote.path + '. Check its visibility before sharing the link.')
   }
   async function run(_, signal) {
@@ -230,9 +234,16 @@ export function hosted(root, { runner, modules, snapshot, findAsset = (id) => db
       </details>
       <button data-save @click=${action(async () => {
         if (!name.trim()) throw Error('Enter a short name first.')
-        await drafts.projects.put({ ...project, events, journal: history.journal() })
+        await drafts.transaction('rw', drafts.projects, async () => {
+          const free = draftName(name, await drafts.projects.toCollection().primaryKeys(), opened)
+          if (free !== name) update('name', free)
+          await drafts.projects.put({ ...project, events, journal: history.journal() })
+        })
+        opened = project.name
         saved = await drafts.projects.toCollection().primaryKeys()
-        note('Saved the draft and inputs in this browser.')
+        note(opened === name
+          ? 'Saved the draft and inputs in this browser.'
+          : 'Saved the draft as ' + opened + '. Your other draft named ' + name + ' is unchanged.')
       })}>Save draft</button>
       <button @click=${action(() => exportJSON({
         workflow: documentBody(), inputs: parse(project.inputs),
@@ -283,6 +294,7 @@ export function hosted(root, { runner, modules, snapshot, findAsset = (id) => db
           const { events: previous = [], journal, ...draft } = entry
           project = draft
           events = previous
+          opened = entry.name
           el.value = ''
           history.reset(journal)
         })}><option value="" disabled selected>Choose a saved copy</option>${saved.map((n) => html`<option>${n}</option>`)}</select></label>` : nothing}

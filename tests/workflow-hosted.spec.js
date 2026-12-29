@@ -107,3 +107,42 @@ test('creating, looking up and running a shared copy are separate confirmed acti
   expect(requests).toEqual([{ endpoint: 'workflows/studio/Morning-edit', confirm: true,
     input: { prompt_1: 'Lake mist', prompt_3: 'Change to sunrise' } }])
 })
+
+test('saving a hosted draft keeps another draft with the same short name', async ({ page }) => {
+  await page.route('https://**', route => route.abort())
+  await page.goto('/#workflows')
+  const modal = page.getByRole('dialog', { name: 'Hosted workflows' })
+  const button = name => modal.getByRole('button', { name, exact: true })
+  const prompt = modal.getByLabel('prompt 1', { exact: true })
+  const picker = modal.getByLabel('Open draft')
+  const note = modal.locator('[aria-live]')
+  const write = async text => {
+    await prompt.fill(text)
+    await prompt.blur()
+    await button('Save draft').click()
+  }
+  await page.locator('#workflows [data-hosted]').click()
+  await button('Try a two-step example').click()
+  await write('Harbor at dawn')
+  await expect(note).toContainText('Saved the draft and inputs')
+  await button('Try a two-step example').click()
+  await write('Forest in the rain')
+  await expect(note).toHaveText('Saved the draft as Morning-edit-2. Your other draft named Morning-edit is unchanged.')
+  await expect(modal.getByLabel('Short name for new copy')).toHaveValue('Morning-edit-2')
+
+  // The open draft is updated in place, also after Undo brings back its first name.
+  await button('Undo').click()
+  await expect(modal.getByLabel('Short name for new copy')).toHaveValue('Morning-edit')
+  await write('Desert at noon')
+  await expect(note).toContainText('Saved the draft')
+  await page.reload()
+  await page.locator('#workflows [data-hosted]').click()
+  await expect(picker.locator('option')).toHaveText(['Choose a saved copy', 'Morning-edit', 'Morning-edit-2'])
+  await picker.selectOption('Morning-edit')
+  await expect(prompt).toHaveValue('Harbor at dawn')
+  await picker.selectOption('Morning-edit-2')
+  await expect(prompt).toHaveValue('Desert at noon')
+  await write('Desert at night')
+  await expect(note).toHaveText('Saved the draft and inputs in this browser.')
+  await expect(picker.locator('option')).toHaveCount(3)
+})

@@ -14,3 +14,15 @@ export function saveWorkflow(all, graph, opened) {
   const saved = taken ? { ...graph, name: own ? opened : copyName(graph.name, all) } : graph
   return { saved, all: [saved, ...all.filter((g) => g.name !== saved.name)] }
 }
+
+// Hosted drafts use short names, where many different titles end up the same.
+// Number a new draft so that it never replaces another one.
+export function draftName(name, all, opened) {
+  if (name === opened || !all.includes(name)) return name
+  const base = name.replace(/-\d+$/, '').slice(0, 120)
+  // Undo can bring back the name this draft had before its first save.
+  if (opened?.replace(/-\d+$/, '') === base && opened !== base) return opened
+  let n = 2
+  while (all.includes(base + '-' + n)) n++
+  return base + '-' + n
+}
