@@ -216,7 +216,8 @@ test('save a rendered movie, reopen with its actual file, then clear it', async 
   await root.locator('[data-save]').click()
   await expect(root.getByRole('status')).toContainText('Saved in this browser')
   await root.locator('[data-run]').click()
-  await expect(root.getByRole('status')).toContainText('Completed', { timeout: 30000 })
+  // The save message also says "Completed steps", so wait for the finished run itself.
+  await expect(root.getByRole('status')).toContainText('Completed · 1 output', { timeout: 30000 })
   const bytes = () => root.locator('video').evaluate(async (v) => Array.from(
     new Uint8Array(await crypto.subtle.digest('SHA-256', await (await fetch(v.src)).arrayBuffer())),
   ))
