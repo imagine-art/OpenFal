@@ -1,3 +1,4 @@
+import { duplicatePlan } from './duplicate.js'
 import { workflowProgress } from './checkpoints.js'
 import { boardControls } from './board.js'
 import { createRunView } from './run-view.js'
@@ -223,7 +224,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         kind.title +
         '<button aria-label="Remove ' +
         kind.title +
-        '">×</button></div>' +
+        '">×</button></div><button type="button" data-duplicate aria-label="Duplicate ' + kind.title + '">Duplicate</button>' +
         fields,
     )
     const node = element(id)
@@ -251,6 +252,21 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     if (['clip', 'narrate', 'dub'].includes(type)) node.querySelector('[data-format]').value = format
     if (kind.out) node.querySelector('.outputs .output').dataset.medium = kind.out
     node.querySelector('button').onclick = () => editor.removeNodeId('node-' + id)
+    node.querySelector('[data-duplicate]').onclick = guard(() => {
+      if (run.disabled) return
+      const graph = snapshot()
+      let nextId = Math.max(0, ...graph.nodes.map(n => n.id), ...cache.keys(), ...requests.keys()) + 1
+      if (!Number.isSafeInteger(nextId)) throw Error('Could not allocate a new node ID.')
+      const copy = duplicatePlan(graph, id, nextId)
+      editor.nodeId = nextId
+      const newId = add({ ...copy.node, preserveModel: true })
+      for (const [source, , port = 1] of copy.edges)
+        editor.addConnection(source, newId, 'output_1', 'input_' + port)
+      runView.clear()
+      if (inSteps()) element(newId).scrollIntoView({ block: 'center' })
+      else board.focus(newId)
+      note('Duplicated ' + kind.title + '. Incoming wires copied; connect its output when ready.')
+    })
     if (type === 'prompt' || type === 'suffix') node.querySelector('textarea').value = prompt
     const swap = node.querySelector('[data-swap]')
     if (swap) swap.onclick = guard(() => {
