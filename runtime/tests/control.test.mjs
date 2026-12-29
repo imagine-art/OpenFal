@@ -49,6 +49,41 @@ test('queue persists, pins revisions, supports drain, cancellation and guarded r
   call('remove', { id })
   assert.throws(() => call('result', { id }))
 })
+test('a second runner cannot interrupt or take the jobs of a running one', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'openfal-'))
+  const file = join(dir, 'db')
+  let finish
+  const options = {
+    file,
+    installed: async () => [],
+    execute: (engine, input) =>
+      input.prompt === 'first' ? new Promise((resolve) => (finish = resolve)) : 'image',
+  }
+  const service = platform(options)
+  let next
+  t.after(async () => {
+    next?.close()
+    await rm(dir, { recursive: true })
+  })
+  const status = (id) => service.call({ action: 'result', id }).status
+  await service.call({ action: 'deploy', name: 'studio', config: { engine: 'landscape' } })
+  const submit = (prompt) => service.call({ action: 'submit', name: 'studio', input: { prompt } }).id
+  const first = submit('first')
+  const second = submit('second')
+  for (let i = 0; i < 50 && !finish; i++) await wait(20)
+  assert.throws(() => platform(options), { code: 'RUNNER_ACTIVE' })
+  await wait(50)
+  assert.equal(status(first), 'running')
+  assert.equal(status(second), 'queued')
+  finish('image')
+  for (let i = 0; i < 50 && status(second) !== 'completed'; i++) await wait(20)
+  assert.equal(status(first), 'completed')
+  assert.equal(status(second), 'completed')
+  assert.equal(service.call({ action: 'result', id: first }).error, null)
+  service.close()
+  next = platform(options)
+  assert.equal(next.call({ action: 'result', id: second }).status, 'completed')
+})
 test('restricted bearer can only submit to one endpoint, real CPU job renders and keys revoke', async (t) => {
   const s = runner('owner', { env: {} })
   await new Promise((r) => s.listen(0, '127.0.0.1', r))

@@ -329,12 +329,19 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const token = randomBytes(24).toString('base64url')
   process.umask(0o077)
-  const server = runner(token, {
-    env: {
-      ...process.env,
-      OPENFAL_DB: process.env.OPENFAL_DB || join(homedir(), '.openfal', 'control.sqlite'),
-    },
-  })
+  let server
+  try {
+    server = runner(token, {
+      env: {
+        ...process.env,
+        OPENFAL_DB: process.env.OPENFAL_DB || join(homedir(), '.openfal', 'control.sqlite'),
+      },
+    })
+  } catch (err) {
+    if (err.code !== 'RUNNER_ACTIVE') throw err
+    console.error(err.message)
+    process.exit(1)
+  }
   server.on('error', (err) => {
     console.error(
       err.code === 'EADDRINUSE'
