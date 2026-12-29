@@ -33,31 +33,38 @@ def verify():
                 raise ValueError(f"Damaged Z-Image file: {name}. Run setup again.")
 
 
+def checkout():
+    report("Downloading the pinned AI Toolkit trainer")
+    # Start clean on retries, including after an interrupted fetch or patch.
+    with TemporaryDirectory(dir=ROOT) as temp:
+        source = Path(temp) / "source"
+        source.mkdir()
+        git = ["git", "-C", source]
+        for args in (
+            ["init", "-q"],
+            ["remote", "add", "origin", "https://github.com/ostris/ai-toolkit.git"],
+            ["config", "remote.origin.promisor", "true"],
+            ["sparse-checkout", "set", "--no-cone", "/LICENSE", "/info.py", "/version.py",
+             "/run.py", "/requirements.txt", "/requirements_base.txt", "/config/", "/jobs/",
+             "/toolkit/", "!/toolkit/keymaps/*.safetensors", "/extensions_built_in/sd_trainer/",
+             "/extensions_built_in/diffusion_models/", "/extensions_built_in/flex2/"],
+            ["fetch", "--depth=1", "--filter=blob:none", "--no-tags", "origin", PIN],
+            ["checkout", "--detach", PIN],
+            ["apply", VENDOR / "image.patch"],
+        ):
+            subprocess.run(git + args, check=True)
+        (source / "extensions").mkdir(exist_ok=True)
+        if SOURCE.exists():
+            SOURCE.rename(Path(temp) / "previous")
+        source.rename(SOURCE)
+
+
 def setup():
     if sys.version_info[:2] != (3, 11):
         raise RuntimeError("Install Python 3.11 with venv and retry setup.")
     if not shutil.which("git") or not shutil.which("nvidia-smi"):
         raise RuntimeError("Install Git and the NVIDIA GPU driver on your Linux machine first.")
-    report("Getting the matching AI Toolkit libraries")
-    # The CLI, jobs, trainer and model implementation ship in the studio.
-    # Fetch only companion modules and configuration into the private environment.
-    SOURCE.mkdir(exist_ok=True)
-    git = ["git", "-C", SOURCE]
-    for args in (["init", "-q"], ["config", "remote.origin.url", "https://github.com/ostris/ai-toolkit.git"],
-                 ["config", "remote.origin.promisor", "true"],
-                 ["sparse-checkout", "set", "--no-cone", "/LICENSE", "/info.py", "/version.py",
-                  "/config/", "/toolkit/", "!/toolkit/job.py", "!/toolkit/keymaps/*.safetensors",
-                  "/extensions_built_in/diffusion_models/", "!/extensions_built_in/diffusion_models/z_image/",
-                  "/extensions_built_in/flex2/"],
-                 ["fetch", "--depth=1", "--filter=blob:none", "origin", PIN],
-                 ["checkout", "--detach", PIN]):
-        subprocess.run(git + args, check=True)
-    (SOURCE / "extensions").mkdir(exist_ok=True)
-    for path in [*VENDOR.rglob("*.py"), VENDOR / "requirements.txt", VENDOR / "requirements_base.txt"]:
-        destination = SOURCE / path.relative_to(VENDOR)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, destination)
-    subprocess.run(git + ["apply", VENDOR / "image.patch"], check=True)
+    checkout()
     report("Creating a separate Python environment")
     subprocess.run([sys.executable, "-I", "-m", "venv", ROOT / "venv"], check=True)
     pip = [PYTHON, "-I", "-m", "pip", "--isolated", "install", "--no-cache-dir"]
@@ -95,7 +102,7 @@ def recipe():
     import yaml
 
     info = json.loads(Path("job.json").read_text())
-    config = yaml.safe_load((VENDOR / "config/examples/train_lora_lumina.yaml").read_text())
+    config = yaml.safe_load((SOURCE / "config/examples/train_lora_lumina.yaml").read_text())
     config["config"]["name"] = "style"
     task = config["config"]["process"][0]
     interval = max(1, math.ceil(info["total"] / 4))

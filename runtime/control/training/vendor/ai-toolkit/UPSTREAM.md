@@ -2,12 +2,11 @@
 
 [ostris/ai-toolkit at 0f955ad8f92bad6edab81dc33e7e7cdd942aaa4e](https://github.com/ostris/ai-toolkit/tree/0f955ad8f92bad6edab81dc33e7e7cdd942aaa4e) · MIT, Ostris, LLC. See LICENSE.
 
-The CLI, pip manifests, example under config/examples, toolkit/job.py, jobs,
-sd_trainer and diffusion_models/z_image Python sources are unmodified. The
-Linux installer copies these sources into a private environment on the GPU
-machine. It checks out the remaining toolkit helpers, model registry, flex2
-and configuration from the same commit. The web UI, manager, unrelated
-trainers, notebooks, artwork, model weights and training data are omitted.
+When you choose Install on a paired Linux GPU machine, OpenFal checks out
+the pinned commit into `~/.openfal/ai-toolkit/source`. The sparse checkout
+includes the CLI, dependency lists, configuration, jobs, toolkit helpers,
+SD trainer, model registry, Z-Image implementation and flex2. OpenFal ships
+only this notice, the MIT license and the image-only patch.
 
 The image-only installation applies image.patch to the checkout to omit the
 Mutagen music metadata dependency. The adapter fills the upstream LoRA example

@@ -106,8 +106,13 @@ function trainer({ env = process.env, acquire, home = join(homedir(), '.openfal'
     : process.platform === 'darwin' && process.arch === 'arm64'
   let active
   async function installed() {
-    if (toolkit && (!await exists(join(setupDir, 'installed.json')) ||
-        !await exists(join(setupDir, 'source', 'toolkit', 'job.py')))) return false
+    if (toolkit) {
+      const source = join(setupDir, 'source')
+      if (!await exists(join(setupDir, 'installed.json')) ||
+          !await exists(join(source, 'run.py')) ||
+          !await exists(join(source, 'toolkit', 'job.py')) ||
+          !await exists(join(source, 'config', 'examples', 'train_lora_lumina.yaml'))) return false
+    }
     return supported &&
       await exists(python) && await exists(join(model, 'model_index.json')) &&
       await exists(join(model, 'transformer', 'diffusion_pytorch_model.safetensors.index.json'))

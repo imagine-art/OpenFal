@@ -71,7 +71,7 @@ def release_manifest(source, site):
     inventory = json.loads(site.read('release-inventory.json'))
     hashes = inventory['sourceSHA256']
     for path in ('package-lock.json', 'runtime/package-lock.json', 'runtime/control/training/ai_toolkit.py',
-                 'runtime/control/training/vendor/ai-toolkit/run.py', 'vendor/cog/examples/blur/run.py'):
+                 'runtime/control/training/vendor/ai-toolkit/image.patch', 'vendor/cog/examples/blur/run.py'):
         if path not in hashes:
             raise ValueError('Missing release source ' + path)
     for path in inventory['notices']:
