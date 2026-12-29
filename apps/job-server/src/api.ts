@@ -99,6 +99,14 @@ export const coreRoutes: Route[] = [
     },
   },
   {
+    method: 'DELETE',
+    path: '/v1/jobs/:id',
+    handler: (_req, res, { app, params }) => {
+      app.jobs.remove(params.id!);
+      json(res, 200, { id: params.id, deleted: true });
+    },
+  },
+  {
     method: 'POST',
     path: '/v1/jobs/:id/cancel',
     handler: (_req, res, { app, params }) => json(res, 200, publicJob(app.jobs.cancel(params.id!))),
@@ -115,5 +123,5 @@ export const indexRoute: Route = {
   method: 'GET',
   path: '/',
   handler: (_req, res) =>
-    json(res, 200, { name: 'OpenFal', endpoints: ['GET /v1/models', 'POST /v1/jobs', 'GET /v1/jobs', 'GET /v1/jobs/:id', 'POST /v1/jobs/:id/cancel'] }),
+    json(res, 200, { name: 'OpenFal', endpoints: ['GET /v1/models', 'POST /v1/jobs', 'GET /v1/jobs', 'GET /v1/jobs/:id', 'POST /v1/jobs/:id/cancel', 'DELETE /v1/jobs/:id'] }),
 };

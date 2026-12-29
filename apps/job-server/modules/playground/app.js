@@ -103,8 +103,22 @@ function card(job) {
     const cancel = element('button', { type: 'button', textContent: 'Cancel' });
     cancel.onclick = () => post(`/v1/jobs/${job.id}/cancel`, {}).then(refresh).catch(showError);
     item.append(cancel);
+  } else {
+    const remove = element('button', { type: 'button', textContent: 'Delete' });
+    remove.onclick = () => deleteJob(job.id).catch(showError);
+    item.append(remove);
   }
   return item;
+}
+
+async function deleteJob(id) {
+  if (!confirm('Delete this job and its result files?')) return;
+  $('error').textContent = '';
+  await api(`/v1/jobs/${id}`, { method: 'DELETE' });
+  cards.delete(id);
+  // Its results can no longer be picked as input.
+  document.querySelectorAll(`select.previous option[value^="/files/${id}/"]`).forEach((option) => option.remove());
+  await refresh();
 }
 
 function showError(error) {

@@ -23,6 +23,7 @@ curl -s http://127.0.0.1:4000/v1/jobs
 | `POST /v1/jobs` | Submit `{model, input}`. Repeating an `Idempotency-Key` returns the first job. |
 | `GET /v1/jobs`, `GET /v1/jobs/:id` | Read job status, result files and errors. |
 | `POST /v1/jobs/:id/cancel` | Cancel a queued or running job. |
+| `DELETE /v1/jobs/:id` | Delete a finished job and its result files. |
 
 ## What is included
 
@@ -30,6 +31,7 @@ curl -s http://127.0.0.1:4000/v1/jobs
 | --- | --- |
 | [Playground](modules/playground/README.md) | A web page with a form for every model. |
 | [Job history](modules/history/README.md) | Jobs and results that survive a restart. |
+| [Retention](modules/retention/README.md) | Delete old jobs and their files after a number of days. |
 | [Your own programs](modules/commands/README.md) | Run a Python script or any local program as a queued model. |
 | [Image generation](modules/image-api/README.md) | Any OpenAI-style image API, with your own key. |
 | [Another machine](modules/remote-workers/README.md) | Use the models of a second computer with a GPU. |
