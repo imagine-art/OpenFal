@@ -143,11 +143,14 @@ body > dialog a:not(.primary) {
 #manual form {
   min-width: 0;
 }
+#browserStart {
+  display: grid;
+  gap: 10px;
+}
 #browserModels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  font-size: 13px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 #openHint {
   font-size: 12px;
@@ -209,33 +212,80 @@ body > dialog [hidden] {
   text-decoration: none;
   border: 1px solid #ddd;
 }
-#browserModels a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
+#browserModels a:not(.primary) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px;
+  min-height: 40px;
+  text-decoration: none;
+  font-weight: 550;
+  line-height: 1.4;
+  border-radius: 8px;
+  background: #f6f6f8;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#browserModels a:hover {
+  background: #e8deff;
+}
+#browserModels small {
+  font-size: 11px;
+  font-weight: 420;
+  color: #5c5966;
 }
 .setup-intro {
   margin: 0;
   line-height: 1.5;
   color: #41424d;
 }
-#autoModels a.first-project {
+#browserStart a.first-project {
   display: grid;
-  gap: 4px;
-  padding: 13px 16px;
-  margin-block: 4px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
   background: #f4efff;
   color: #442681;
   border-radius: 10px;
   text-decoration: none;
   line-height: 1.4;
 }
-#autoModels .first-project strong {
+#browserStart .first-project img {
+  border-radius: 6px;
+  width: clamp(72px, 21vw, 96px);
+  height: auto;
+}
+#browserStart .first-project span {
+  display: grid;
+  gap: 4px;
+}
+#browserStart .first-project strong {
   font-size: 15px;
 }
-#autoModels .first-project small {
+#browserStart .first-project small {
   font-size: 13px;
 }
-#autoModels a.first-project:hover {
+#browserStart a.first-project:hover {
   background: #e8deff;
+}
+@media (max-width: 465px) {
+  body > dialog[aria-labelledby='setup-title'] .body {
+    gap: 12px;
+    padding: 12px 14px 16px;
+  }
+  body > dialog[aria-labelledby='setup-title'] .bar {
+    padding-inline: 14px;
+  }
+  #browserModels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #modelChoices button {
+    padding: 10px 12px;
+  }
+  #autoModels .primary, #ownModels .primary, #recommend button.primary {
+    white-space: normal;
+    height: auto;
+    min-height: 42px;
+  }
 }

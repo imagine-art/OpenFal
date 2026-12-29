@@ -552,6 +552,14 @@ main > #sandbox {
   font-weight: 600;
   max-width: 100%;
 }
+#sandbox .sb-crop .ft-reframe:not([hidden]) {
+  display: grid;
+  place-items: center;
+  height: clamp(140px, 28dvh, 250px);
+  background: #15171a;
+  overflow: hidden;
+  border-radius: 6px;
+}
 #sandbox .sb-config label {
   display: block;
   margin: 10px 0;

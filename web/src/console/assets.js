@@ -9,6 +9,8 @@ import './assets.css'
 
 export async function assets({ paint, handle, id, prefill, runner, signal, note, root }) {
   let all = [],
+    loaded = false,
+    unavailable = false,
     focus,
     request,
     link,
@@ -37,6 +39,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
         }}
       /><strong>${a.name}</strong><small>${a.folder} · ${when(a.at)}</small>`
   const choose = (entry) => {
+    if (signal.aborted || unavailable) return
     drawerId = entry?.id
     history.replaceState(null, '', drawerId ? '#assets/' + drawerId : '#assets')
     display()
@@ -54,18 +57,22 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
       )
   }
   async function display() {
-    const current = ++query
     const previous = focus?.id
     focus = all.find((row) => row.id === drawerId)
     if (previous !== focus?.id) {
+      const current = ++query
       request = null
       preview(null)
       shareLoading = false
       if (focus) {
         const row = focus
-        if (row.request) {
-          const record = await db.runs.get(row.request)
-          if (current === query) request = record
+        if (row.request && row.origin !== 'local') {
+          try {
+            const record = await db.runs.get(row.request)
+            if (current === query) request = record
+          } catch {
+            if (current === query) note('The picture is available, but its request could not be read. Check browser storage and reopen the picture.')
+          }
         }
         if (signal.aborted || current !== query) return
         if (runner.status)
@@ -90,13 +97,21 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
   }
   const sub = liveQuery(() => list('assets')).subscribe({
     next: (rows) => {
+      loaded = true
       all = rows
       const valid = new Set(rows.map((a) => a.id))
       selected = new Set([...selected].filter((key) => valid.has(key)))
       if (options.folder && !rows.some((a) => a.folder === options.folder)) options.folder = ''
       display()
     },
-    error: (e) => note(e.message),
+    error() {
+      unavailable = true
+      query++
+      clearTimeout(expiry)
+      paint(html`<h1>Assets</h1>
+        <p role="alert">Could not read your pictures. Allow storage for this site and reload.</p>
+        <button @click=${() => location.reload()}>Reload</button>`)
+    },
   })
   signal.addEventListener(
     'abort',
@@ -113,6 +128,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     }
     if (shareLoading) return
     const item = focus
+    const current = ++query
     shareLoading = true
     show()
     try {
@@ -122,12 +138,21 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
         ...(action === 'share' ? { image: item.data, minutes } : {}),
       })
       if (action === 'share') {
-        const saved = await db.assets.update(item.id, { previewUntil: result.expires })
-        if (!saved) return runner.assetLinks({ action: 'revoke', id: item.id })
+        try {
+          const saved = await db.assets.update(item.id, { previewUntil: result.expires })
+          if (!saved) throw Error('This picture was removed in another tab.')
+        } catch {
+          try {
+            await runner.assetLinks({ action: 'revoke', id: item.id })
+          } catch {
+            throw Error('Could not save or revoke the link. Reconnect and check active links before deleting this picture.')
+          }
+          throw Error('The preview link was revoked because this picture could not be updated. Check browser storage.')
+        }
       } else await db.assets.update(item.id, { previewUntil: 0 })
-      if (!signal.aborted && focus?.id === item.id) preview(result)
+      if (!signal.aborted && current === query) preview(result)
     } finally {
-      shareLoading = false
+      if (current === query) shareLoading = false
       show()
     }
   }
@@ -145,7 +170,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     } else if (link || item.sharedUntil > Date.now() || item.previewUntil > Date.now())
       throw Error('Reconnect to revoke active links or wait for them to expire.')
     await db.assets.delete(item.id)
-    choose(null)
+    if (drawerId === item.id) choose(null)
   }
   async function move(event) {
     const target = folderName(new FormData(event.target).get('destination'), all)
@@ -238,8 +263,10 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
       <section>
         <h4>Source and edits</h4>
         ${item.workflow ? html`<p>Workflow · ${item.workflow}</p>` : nothing}
-        ${request ? html`<a href=${'#requests/' + request.id}>View request · ${request.endpoint}</a>` : nothing}
-        ${reusable ? html`<button @click=${() => prefill({ ...request.input, ...(request.provider === 'browser' ? item.landscape : {}), provider: request.input.model === 'mini-pixel-art/l-p1' ? 'sprite' : request.provider })}>${request.input.usedReference ? 'Reuse prompt and settings' : 'Reuse settings'}</button>` : nothing}
+        ${request ? html`<a href=${'#requests/' + request.id}>View request · ${request.endpoint}</a>`
+          : item.request && (item.origin === 'local' || item.folder === 'Local queue')
+            ? html`<a href=${'#local/' + item.request}>View local job →</a>` : nothing}
+        ${reusable ? html`<button @click=${() => prefill({ ...request.input, ...(request.provider === 'browser' ? item.landscape : {}), provider: request.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : request.provider })}>${request.input.usedReference ? 'Reuse prompt and settings' : 'Reuse settings'}</button>` : nothing}
         ${request?.input?.usedReference ? html`<p>Add the original reference again in Playground.</p>` : nothing}
         ${
           source.length
@@ -293,7 +320,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     </div>`
   }
   function show() {
-    if (signal.aborted) return
+    if (signal.aborted || !loaded || unavailable) return
     const filtered = browse(all, options)
     const chosen = all.filter((a) => selected.has(a.id))
     const folders = [...new Set(all.map((a) => a.folder))].sort()
@@ -310,7 +337,8 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
           >
             ${selecting ? 'Done selecting' : 'Select'}
           </button>
-          <button @click=${handle(() => archive(selecting ? chosen : filtered))}>Download ZIP</button>
+          <button ?disabled=${!(selecting ? chosen : filtered).length}
+            @click=${handle(() => archive(selecting ? chosen : filtered))}>Download ZIP</button>
           <a href="#training">Build dataset →</a>
           <label class="oa-upload"
             >Upload pictures<input
@@ -322,6 +350,8 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
           /></label>
         </div>
         <p>Pictures are saved on this device. Export them before clearing browser data.</p>
+        ${drawerId && !focus ? html`<p role="status">That picture is unavailable on this device.
+          <button @click=${() => choose(null)}>Dismiss</button></p>` : nothing}
         <datalist id="oa-folders">${folders.map((name) => html`<option value=${name}></option>`)}</datalist>
         <div class="oc-actions">
           <input

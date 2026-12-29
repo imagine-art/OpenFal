@@ -6,12 +6,12 @@ import { db } from '../console/store.js'
 import { comparisonEngine } from '../sandbox/engine.js'
 import { kinds, nativeSize } from './graph.js'
 const moduleFor = (run) => ({ contract: 1, version: '1.0.0', run })
-async function readRemote(url) {
+async function readRemote(url, signal) {
   if (url.startsWith('data:')) return url
   const r = await fetch(url, {
     referrerPolicy: 'no-referrer',
     credentials: 'omit',
-    signal: AbortSignal.timeout(60000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000),
   })
   if (!r.ok) throw Error('Open the source result in Queue. The media host blocked downloads.')
   const data = await r.blob()
@@ -33,12 +33,12 @@ async function filter(src, style) {
   canvas.height = img.height
   return grade(canvas, img, style)
 }
-export function createNodes({ runner, modules, overrides = {} }) {
+export function createNodes({ runner, modules, overrides = {}, findAsset = (id) => db.assets.get(id) }) {
   const base = comparisonEngine({ runner, ...modules, cancelSubmitted: true })
   const engine = {
     prepare: base.prepare,
     async execute(args, progress, stopped, context) {
-      if (args.item.provider !== 'fal') return base.execute(args, progress, stopped)
+      if (args.item.provider !== 'fal') return base.execute(args, progress, stopped, context)
       const job = await jobTracker('fal', args.item.id, args.input, context)
       return comparisonEngine({
         runner, ...modules, cancelSubmitted: true, operations: resumeOperations(modules.operations, job),
@@ -62,7 +62,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
     Object.assign(args.input, nativeSize(node))
     if (stopped()) throw Error('Stopped before submission.')
     const url = await engine.execute(args, (patch) => progress(patch.requestId || patch.state), stopped, context)
-    return readRemote(url)
+    return readRemote(url, context.signal)
   })
   const imagine = moduleFor(async ({ node, input, frames, signal, progress, approval, ...context }) => {
     const { executeOfficial, prepareOfficial } = await import('../models/imagineart.js')
@@ -74,7 +74,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
       job, signal, approval, onProgress: progress, videoBlob: kinds[node.type].out === 'video',
     })
   })
-  const transform = moduleFor(async ({ node, input, stopped, progress }) => {
+  const transform = moduleFor(async ({ node, input, stopped, progress, signal }) => {
     const edit = await import('../tools/image.js')
     const [x, y] = node.model.split(':').map(Number)
     const task = {
@@ -93,6 +93,8 @@ export function createNodes({ runner, modules, overrides = {} }) {
       factor: node.model,
       subject: node.type === 'subject' ? 'auto' : 'portrait',
       runner,
+      signal,
+      status: progress,
       cancelled: stopped,
       progress: (n, total, stage) => progress(
         stage
@@ -163,7 +165,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
     deployment: image,
     pair: moduleFor(({ input, frames }) => pairPictures(input, frames[0])),
     asset: moduleFor(async ({ node }) => {
-      const asset = await db.assets.get(node.model)
+      const asset = await findAsset(node.model)
       if (!asset) throw Error('Select an available image from Assets.')
       return asset.data
     }),

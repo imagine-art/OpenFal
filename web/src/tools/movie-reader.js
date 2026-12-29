@@ -1,6 +1,6 @@
 // The browser decodes the same local file for the scrubber and for export.
 // A separate element keeps rendering independent of playback and seeks.
-function waitFor(video, event, signal, start) {
+export function waitFor(video, event, signal, start) {
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
     const controller = new AbortController()

@@ -3,6 +3,7 @@ import { html, nothing } from 'lit-html'
 import { safeLog, unresolved } from '../history/submissions.js'
 import { validRequest } from '../history/lifecycle.js'
 import { charts } from './charts.js'
+import { completionSeconds, elapsed, isError, waiting } from './metrics.js'
 import { videoReview } from './video-review.js'
 import { chargePanel } from './charges.js'
 import { quoted, telemetry } from '../models/charges.js'
@@ -12,13 +13,16 @@ import './requests.css'
 
 const active = ['queued', 'in_queue', 'in_progress', 'running', 'cancel requested']
 const expired = ['expired', 'unavailable']
-const duration = (row) =>
-  row.ended && !active.includes(row.state) ? ((row.ended - row.at) / 1000).toFixed(2) + 's' : '—'
+const duration = row => {
+  if (row.recovered || !['completed', 'failed', 'cancelled', 'canceled'].includes(row.state)) return '—'
+  const ms = elapsed(row.at, row.ended)
+  return ms == null ? '—' : (ms / 1000).toFixed(2) + 's'
+}
 function estimate(row) {
   if (row.refunded) return 'Refunded'
   if (row.state === 'not submitted') return 'No charge'
   if (row.billable) return quoted(row) !== null ? usd.format(quoted(row)) : 'Unpriced'
-  return row.provider === 'fal' && row.recovered ? 'Unknown' : 'Local'
+  return ['browser', 'editor', 'sprite', 'comfyui', 'local'].includes(row.provider) ? 'Local' : 'Unknown'
 }
 const state = (name) => html`<span class="oc-pill" data-state=${name}>${name.replaceAll('_', ' ')}</span>`
 const pageSize = 12
@@ -33,8 +37,10 @@ export function requests(ctx) {
   const filters = { period: '', query: '', provider: '', status: '', endpoint: '' }
   let selected = ctx.id,
     rows = [],
+    unavailable = false,
     page = 0,
     picture,
+    pictureError,
     assetKey,
     assets,
     opener
@@ -42,6 +48,7 @@ export function requests(ctx) {
     if (signal.aborted) return
     const dialog = root.querySelector('dialog')
     if (!id) dialog?.close()
+    note('')
     video.clear()
     selected = id
     if (button) opener = button
@@ -58,14 +65,17 @@ export function requests(ctx) {
     assets?.unsubscribe()
     assetKey = key
     picture = undefined
+    pictureError = false
     if (key)
       assets = liveQuery(() => db.assets.get(key)).subscribe({
         next(asset) {
+          if (assetKey !== key) return
           picture = asset || null
           show()
         },
         error() {
-          picture = null
+          if (assetKey !== key) return
+          pictureError = true
           show()
         },
       })
@@ -79,8 +89,8 @@ export function requests(ctx) {
       validRequest(row.endpoint, row.external)
     const canReopen =
       !row.localVideo && row.input && ['browser', 'sprite', 'comfyui', 'fal', 'imagineart', 'replicate'].includes(row.provider)
-    const events = row.events?.length ? [...row.events] : []
-    if (events.at(-1)?.state !== row.state) events.push({ state: row.state, at: row.ended || row.at })
+    const events = row.events?.length ? row.events : [{ state: row.state, at: row.ended }]
+    const wait = waiting(row)
     const pending = active.includes(row.state)
     return html` <div class="or-heading"><strong>${row.endpoint}</strong>${state(row.state)}</div>
       <dl>
@@ -90,10 +100,11 @@ export function requests(ctx) {
         <dd>${row.attempt || '—'}</dd>
         <dt>Provider</dt>
         <dd>${row.provider}</dd>
-        <dt>Started</dt>
+        <dt>${row.recovered ? 'Recovered' : 'Started'}</dt>
         <dd>${when(row.at)}</dd>
         <dt>Duration</dt>
         <dd>${duration(row)}</dd>
+        ${wait == null ? nothing : html`<dt>Observed wait</dt><dd>${wait.toFixed(3)}s</dd>`}
         <dt>Estimate</dt>
         <dd>${estimate(row)}</dd>
         ${imagine ? html`
@@ -116,9 +127,8 @@ export function requests(ctx) {
           <strong>Check before sending again</strong>
           <p>Look for this model and start time in your provider history. The same inputs are on hold in this browser until you check. Closing this page leaves the hold in place.</p>
           ${imagine ? html`<a href=${imagine}>Open ImagineArt history →</a>` : nothing}
-          ${(row.provider === 'fal' || imagine && ctx.runner.localApp) && validRequest(row.endpoint, 'test') ? html`<form class="oc-form" @submit=${handle(async (e) => {
-            const field = e.target.elements.requestId
-            const id = field.value.trim()
+          ${(row.provider === 'fal' || imagine && ctx.runner.localApp) && validRequest(row.endpoint, row.id) ? html`<form class="oc-form" @submit=${handle(async (e) => {
+            const id = e.target.elements.requestId.value.trim()
             if (imagine) {
               const button = e.target.querySelector('button')
               const message = e.target.querySelector('[role=status]')
@@ -137,6 +147,7 @@ export function requests(ctx) {
             }
             if (!validRequest(row.endpoint, id)) throw Error('Enter the ID from your provider history.')
             await reconcileSubmission(row.id, id)
+            if (signal.aborted || selected !== row.id) return
             if (row.endpoint === 'fal-ai/flux-lora-fast-training') location.hash = 'training/' + id
             else ctx.recover(row.endpoint, id)
           })}>
@@ -156,7 +167,10 @@ export function requests(ctx) {
       ${row.state === 'failed' ? html`<p class="or-alert">This run failed. ${row.error || 'Check the model and inputs before trying again.'}</p>` : nothing}
       ${row.error && row.state !== 'failed' ? html`<p>${row.error}</p>` : nothing}
       ${expired.includes(row.state) ? html`<p class="or-alert">The result is unavailable or has expired. Look in <a href="#assets">Assets</a> for a saved copy.</p>` : nothing}
-      ${picture ? html`<img alt=${picture.name} src=${picture.data} />` : picture === null ? html`<p>The image is no longer in Assets.</p>` : nothing}
+      ${pictureError ? html`<p role="alert">Could not read the saved image. Check browser storage.
+          <button @click=${() => { assetKey = undefined; show() }}>Retry preview</button></p>`
+        : picture ? html`<img alt=${picture.name} src=${picture.data} />`
+        : picture === null ? html`<p>The image is no longer in Assets.</p>` : nothing}
       ${row.localVideo ? video.details(row, pending) : nothing}
       <div class="oc-actions">
         ${plot ? html`<a href=${'#requests/' + row.id}>View full request →</a>` : nothing}
@@ -189,12 +203,12 @@ export function requests(ctx) {
           @click=${handle(async () => {
             if (
               !confirm(
-                'Delete this log from this browser? This changes local estimates. Saved pictures and provider jobs are separate.',
+                'Delete this log and its billing details from browser history? Spending reserves, saved pictures and provider jobs stay in place.',
               )
             )
               return
             await db.runs.delete(row.id)
-            open()
+            if (selected === row.id) open()
           })}
         >
           Delete log
@@ -202,7 +216,7 @@ export function requests(ctx) {
       </div>`
   }
   function show() {
-    if (signal.aborted) return
+    if (signal.aborted || unavailable) return
     const from =
       filters.period === 'month'
         ? periodStart('Monthly')
@@ -222,8 +236,8 @@ export function requests(ctx) {
           .includes(query),
     )
     const done = data.filter((row) => row.state === 'completed')
-    const timed = done.filter((row) => row.ended >= row.at)
-    const total = timed.reduce((sum, row) => sum + row.ended - row.at, 0)
+    const timed = done.map(completionSeconds).filter(Number.isFinite)
+    const total = timed.reduce((sum, seconds) => sum + seconds, 0)
     const costs = telemetry(data)
     const pages = Math.max(1, Math.ceil(data.length / pageSize))
     page = Math.min(page, pages - 1)
@@ -267,15 +281,18 @@ export function requests(ctx) {
           <div class="oc-actions"><a class="oc-main" href="#agent">Start an image project</a>
             <a href="#assets">Browse assets</a><a href="#workflows">Build a workflow</a><a href="#usage">Explore usage</a>
           </div>` : plot ? html`<p>Compare recorded requests and estimated costs in this browser.
-            Estimates use your reserves. Check the provider for final charges. <a href="#spending">Spending controls →</a></p>` : nothing}
+            Estimates use saved provider quotes when available and your reserve otherwise.
+            Deleting a log removes it from these totals. <a href="#spending">Spending controls →</a></p>`
+          : html`<p>Review local and hosted requests, reopen saved work or check a pending job in Queue.</p>`}
         <div class="oc-stats">
           ${tile('Requests', data.length, 'This browser')}
-          ${tile('Completed', done.length, data.filter((r) => r.state === 'failed').length + ' failed')}
-          ${tile('Mean time', timed.length ? (total / timed.length / 1000).toFixed(2) + 's' : '—', 'Completed runs')}
-          ${tile('Estimated spend', costs.estimated === null ? '—' : usd.format(costs.estimated), costs.count - costs.priced + ' unpriced · quotes and reserves')}
+          ${tile('Completed', done.length, data.filter(isError).length + ' failed or unavailable')}
+          ${tile('Mean time', timed.length ? (total / timed.length).toFixed(2) + 's' : '—', timed.length + ' of ' + done.length + ' completions timed')}
+          ${tile('Estimated spend', costs.estimated === null ? '—' : usd.format(costs.estimated),
+            !costs.count ? 'No hosted requests recorded' : costs.priced + ' of ' + costs.count + ' priced · quotes and reserves')}
           ${plot ? tile('Confirmed charges', costs.total === null ? '—' : usd.format(costs.total),
-            !costs.count ? 'No paid activity' : !costs.charged ? 'No billing records' :
-              costs.charged < costs.count ? 'Partial · ' + costs.charged + ' of ' + costs.count : 'All paid requests') : nothing}
+            !costs.count ? 'No hosted requests recorded' : !costs.charged ? 'No billing records' :
+              costs.charged + ' of ' + costs.count + ' with billing records') : nothing}
         </div>
         ${plot ? plot(data, show) : nothing}
         ${plot ? html`<div class="oc-title"><h3>Request history</h3><a href="#spending">Review limits →</a></div>` : nothing}
@@ -313,7 +330,7 @@ export function requests(ctx) {
                     <tr>
                       <th>Endpoint</th>
                       <th>Status</th>
-                      <th>Started</th>
+                      <th>Recorded</th>
                       <th>Duration</th>
                       <th>Estimate</th>
                       <th>Request ID</th>
@@ -382,6 +399,7 @@ export function requests(ctx) {
                   <h2 id="or-title">Request details</h2>
                   <button autofocus @click=${() => open()}>Close</button>
                 </div>
+                <div data-console-message class="or-alert" role="alert" hidden></div>
                 ${focus ? details(focus) : html`<p>This log is unavailable in this browser. Check the link or choose another request.</p>`}
               </dialog>`
             : nothing
@@ -396,8 +414,14 @@ export function requests(ctx) {
       rows = data
       show()
     },
-    error(error) {
-      note(error.message)
+    error() {
+      unavailable = true
+      video.clear()
+      assets?.unsubscribe()
+      paint(html`<h1>Request history</h1>
+        <p role="alert">Could not read your requests. Allow storage for this site and reload the page.</p>
+        <button @click=${() => location.reload()}>Reload</button>
+        <a href="#jobs">Check an existing request by ID →</a>`)
     },
   })
   signal.addEventListener('abort', () => {

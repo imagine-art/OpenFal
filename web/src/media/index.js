@@ -100,17 +100,17 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     if (closed) return
     controls.inert = value
     out.inert = value
-    run.disabled = value
+    run.disabled = $('[data-preview]').disabled = $('[data-json]').disabled = value
     if (splats) $('[data-reset]').inert = value
     else $('[data-reset]').disabled = value
     stop.hidden = !value
   }
-  async function action(fn) {
+  async function action(fn, showPreview = true) {
     if (job || closed) return
     const current = (job = new AbortController())
     $('[role=alert]').textContent = ''
     busy(true)
-    preview(true)
+    if (showPreview) preview(true)
     try {
       await fn(current.signal)
     } catch (e) {
@@ -122,13 +122,32 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       }
     }
   }
+  // Leave the current view alone on save and delete. Only reveal the
+  // waveform for measurement while mounting a newly opened project.
+  let projectTab
+  const projectAction = (fn) => {
+    const previous = out.hidden ? 'json' : 'preview'
+    return action(async (signal) => {
+      projectTab = previous
+      try {
+        await fn(signal)
+      } catch (e) {
+        if (e.name === 'QuotaExceededError') throw Error('Free up browser storage and save again. Your open edits are still here.')
+        if (e.name === 'SecurityError' || e.name === 'DatabaseClosedError')
+          throw Error('Allow site storage in your browser, then reopen this page to use saved projects.')
+        throw e
+      } finally {
+        if (!closed && !signal.aborted) preview(projectTab !== 'json')
+      }
+    }, false)
+  }
   stop.onclick = () => {
     job?.abort()
     job = null
     busy(false)
     status('Stopped.')
   }
-  async function showAudio(blob, signal, { saved, params } = {}) {
+  async function showAudio(blob, signal, { saved, params, origin = saved?.origin ?? blob.name } = {}) {
     if (signal.aborted) return
     if (!blob.size || blob.size > 64 * 1024 * 1024) throw Error('Choose a nonempty file up to 64 MiB.')
     const mod = overrides.audio || (await import('./audio.js')).audioEditor
@@ -136,14 +155,17 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     if (mod.contract !== 1 || !mod.version) throw Error('Incompatible waveform editor')
     const next = new AbortController()
     const stage = document.createElement('div')
+    const wasHidden = out.hidden
     signal.addEventListener(
       'abort',
       () => {
         next.abort()
         stage.remove()
+        if (!closed && wasHidden) preview(false)
       },
       { once: true },
     )
+    preview(true)
     out.append(stage)
     try {
       const selection = await mod.mount(stage, blob, next.signal, {
@@ -154,10 +176,18 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       })
       if (next.signal.aborted) return
       if (!tts) {
-        const saveCaptions = transcript(stage, { runner, selection, action, status, draft: saved?.state?.captions })
+        if (origin) {
+          const label = document.createElement('small')
+          label.textContent = origin
+          stage.prepend(label)
+        }
+        const saveCaptions = transcript(stage, {
+          runner, selection, action, status, draft: saved?.state?.captions, signal: next.signal,
+        })
         const snapshot = selection.snapshot
         selection.snapshot = () => {
           const project = snapshot()
+          project.origin = origin
           project.state.captions = saveCaptions()
           return project
         }
@@ -205,7 +235,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   }
   let script
   if (tts) {
-    script = speechInput({ $, controls, accent: lang, error })
+    script = speechInput({ $, controls, accent: lang, error, action, status })
     $('[data-info]').textContent = 'Kokoro · About 97 MB on first use. Your text stays on this device.'
     const example = () => {
       asset?.abort()
@@ -235,13 +265,15 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       out.append(save, edit)
     }
     newProject = projectShelf(controls, lang + ' speech', {
-      action,
+      action: projectAction,
       status,
-      snapshot: () => ({ ...script.snapshot(), args, take: getSelection?.snapshot() }),
+      snapshot: () => ({ ...script.snapshot(), tab: projectTab, args, take: getSelection?.snapshot() }),
       restore: async (saved, signal) => {
         if (saved.take) await recording(saved.take.blob, saved.args, signal, saved.take)
         else example()
-        if (!signal.aborted) script.restore(saved)
+        if (signal.aborted) return
+        script.restore(saved)
+        projectTab = saved.tab
       },
     })
     example()
@@ -289,13 +321,15 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       })
       if (!data || signal.aborted) return
       if (!data.audio?.url) throw Error('Missing audio file. Check the result in Queue.')
-      await showAudio(await readResult(data.audio.url, signal), signal)
+      await showAudio(await readResult(data.audio.url, signal), signal, {
+        origin: music ? 'Generated instrumental · ACE Step' : 'Generated sound effect · Stable Audio',
+      })
     })
     $('[data-example]').onclick = () =>
       action(async (signal) => {
         const result = await fetch('./examples/openfal-voice.wav', { signal })
         if (!result.ok) throw Error('The sample could not load.')
-        await showAudio(await result.blob(), signal)
+        await showAudio(await result.blob(), signal, { origin: 'Example · Kokoro voice' })
         if (!signal.aborted) status('Example · Kokoro voice · ' + getSelection.duration.toFixed(2) + ' seconds')
       })
     $('[data-hosted]').textContent = 'Send to Whisper · paid key ↗'
@@ -308,28 +342,51 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     }
     $('[data-info]').textContent =
       'Play to hear your edits. Download WAV and Send to Whisper use the same selection.'
+    function setSound(settings) {
+      sound.open = settings?.open ?? false
+      kind.value = settings?.kind ?? 'effect'
+      kind.onchange()
+      description.value = settings?.description ?? ''
+      duration.value = settings?.duration ?? '10'
+    }
+    function snapshot(tab = projectTab) {
+      if (!getSelection) throw Error('Open a recording before saving.')
+      return {
+        ...getSelection.snapshot(), tab,
+        sound: { open: sound.open, kind: kind.value, description: description.value, duration: duration.value },
+      }
+    }
+    async function restore(saved, signal) {
+      await showAudio(saved.blob, signal, { saved })
+      if (signal.aborted) return
+      setSound(saved.sound)
+      projectTab = saved.tab
+    }
     newProject = projectShelf(controls, 'Audio', {
-      action, status,
-      snapshot: () => {
-        if (!getSelection) throw Error('Open a recording before saving.')
-        return { ...getSelection.snapshot(), sound: { open: sound.open, kind: kind.value, description: description.value, duration: duration.value } }
-      },
-      restore: async (saved, signal) => {
-        const settings = saved.sound
-        await showAudio(saved.blob, signal, { saved })
-        if (signal.aborted || !settings) return
-        sound.open = settings.open
-        kind.value = settings.kind
-        kind.onchange()
-        description.value = settings.description
-        duration.value = settings.duration
-      },
+      action: projectAction, status, snapshot, restore,
     })
     const reset = () => {
+      const name = $('[aria-label="Project name"]')
+      const title = name.value
+      const previous = getSelection && snapshot(out.hidden ? 'json' : 'preview')
       asset?.abort()
+      asset = null
       getSelection = null
       newProject()
-      out.innerHTML = '<p>Choose a recording to view the waveform and select a range.</p>'
+      setSound()
+      preview(true)
+      if (!out.querySelector('[data-undo-reset]'))
+        out.innerHTML = '<p>Choose a recording to view the waveform and select a range.</p>'
+      if (previous) {
+        const undo = document.createElement('button')
+        undo.dataset.undoReset = ''
+        undo.textContent = 'Undo reset'
+        undo.onclick = () => projectAction(async (signal) => {
+          await restore(previous, signal)
+          if (!signal.aborted) name.value = title
+        })
+        out.append(undo)
+      }
       describe({})
       status('Ready')
       $('[role=alert]').textContent = ''

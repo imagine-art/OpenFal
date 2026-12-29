@@ -25,7 +25,7 @@
           <details>
             <summary>Products ⌄</summary>
             <div>
-              <a href="#imagineart">ImagineArt</a><a href="#rates">Models and rates</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#connectors">MCP</a><a href="#assets">Assets</a><a href="#explore">Model gallery</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#training">Training</a><a href="#serverless">Serverless</a><a href="#deployments">Deployments</a><a href="#spending">Spending</a><a href="#estimate">Estimate costs</a><a href="#usage">Usage</a><a href="#worlds">Worlds</a><a href="#compute">Compute</a><a href="#workflows">Workflows</a><a href="#templates">Workflow templates</a><a href="#playground/comfyui">Local GPU</a
+              <a href="#imagineart">ImagineArt</a><a href="#rates">Models and rates</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#connectors">Connect an assistant</a><a href="#assets">Saved media</a><a href="#explore">Model gallery</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#training">Training</a><a href="#serverless">Manage computers</a><a href="#deployments">Deployments</a><a href="#spending">Spending</a><a href="#estimate">Estimate costs</a><a href="#usage">Usage</a><a href="#worlds">Panoramas</a><a href="#compute">Compute</a><a href="#workflows">Workflows</a><a href="#templates">Workflow templates</a><a href="#playground/comfyui">Make images locally</a
               ><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a>
             </div>
           </details>
@@ -55,7 +55,7 @@
         </nav>
         <a class="catalog-nav button" href="#assets">My files</a>
         <a class="catalog-nav button" href="#dashboard">Dashboard</a>
-        <button id="connect">
+        <button id="connect" aria-haspopup="dialog">
           <span class="dot"></span><span id="connection">Choose model</span>
         </button>
       </div>
@@ -73,9 +73,9 @@
         <div class="welcome">
           <div><i data-lucide="video"></i> <i data-lucide="volume-2"></i> <i data-lucide="image"></i></div>
           <h1>Make a film<br />or a picture</h1>
-          <p>Edit a photo, turn a picture into a film or give your words a voice in OpenFal.</p>
-          <a href="#tools" class="button">Choose a tool</a>
+          <p>Use OpenFal to edit photos, make short films and turn text into speech.</p>
           <a href="#playground/browser/first" class="button">Make a postcard</a>
+          <a href="#tools" class="button">Choose a tool</a>
         </div>
         <a class="button bottom" href="#worlds"><span aria-hidden="true"></span>Open panoramas</a>
       </section>
@@ -88,27 +88,28 @@
             <h1 id="title">Landscape Studio</h1>
             <button id="change" aria-label="Switch model" title="Switch model"><i data-lucide="chevrons-up-down"></i></button>
           </div>
-          <span id="operation">Procedural image</span>
+          <span id="operation">Mountain postcard</span>
           <button id="pg-copy" aria-label="Copy playground link" title="Copy playground link"><i data-lucide="copy"></i></button>
           <a class="pg-workflow" href="#workflows">Open workflows ↗</a>
           <button id="pg-focus" aria-label="Focus on result" aria-pressed="false" title="Focus on result">⛶</button>
         </div>
         <div class="pg-tabs">
           <button id="pg-preview" aria-pressed="true"><i data-lucide="play"></i> Playground</button>
-          <button id="pg-request" aria-pressed="false">API</button>
+          <button id="pg-request" aria-pressed="false">Advanced</button>
           <button id="pg-gallery">Examples</button>
-          <a href="#connectors">MCP</a>
+          <a href="#connectors">Connect an assistant</a>
         </div>
         <div class="workspace">
           <form id="input" class="card">
             <div class="bar">
               <h2><i data-lucide="sliders-horizontal"></i>Input</h2>
-              <button type="button" id="pg-schema">Request JSON</button>
+              <button type="button" id="pg-schema">View request</button>
             </div>
             <button id="pg-expand" aria-expanded="false" aria-label="Show all inputs" type="button"><span></span></button>
             <div class="body" id="pg-fields">
+              <p id="description"></p>
               <div id="postcard-actions" hidden>
-                <p id="postcard-guide" hidden></p>
+                <p id="postcard-guide" role="status" hidden></p>
                 <div class="postcard-bar">
                   <select id="postcard-scene" aria-label="Choose a scene">
                     <option value="-1" disabled>Custom scene</option>
@@ -123,7 +124,7 @@
               </div>
               <div>
                 <div class="line">
-                  <label for="prompt" id="promptLabel">Prompt</label
+                  <label for="prompt" id="promptLabel">Description</label
                   ><button type="button" class="text" id="surprise">
                     <i data-lucide="shuffle"></i>Try an example
                   </button>
@@ -136,7 +137,7 @@
                   placeholder="Describe the image you'd like to create"
                 ></textarea>
                 <small id="promptHint"
-                  >Your words change the hills. Try “sunset”, “forest”, “night” or “ocean” to set the colors.</small
+                  >Words change the hills. Use “sunset”, “forest”, “night” or “ocean” to set the colors.</small
                 >
               </div>
               <div id="postcard" hidden>
@@ -155,7 +156,7 @@
               <div id="checkpoints" hidden>
                 <label for="checkpoint">Model</label>
                 <select id="checkpoint"><option value="">Choose a model</option></select>
-                <small>Runs on this computer with built-in ComfyUI nodes. Choose only models you have permission to use. Your prompt and images stay local.</small>
+                <small>ComfyUI makes the picture on your computer. Choose a model you have permission to use.</small>
                 <button id="pg-choose" type="button">Find a model for this computer</button>
               </div>
               <div id="upload" hidden>
@@ -174,7 +175,7 @@
                 </div>
               </div>
               <fieldset id="ratios">
-                <legend>Aspect ratio</legend>
+                <legend>Picture shape</legend>
                 <div class="ratios">
                   <label
                     ><input type="radio" name="ratio" value="square" /><span><b></b>1:1</span></label
@@ -197,12 +198,12 @@
                 </select>
               </div>
               <div id="seedRow">
-                <label for="seed">Seed</label>
+                <label for="seed">Variation number</label>
                 <div class="seed">
                   <input type="number" id="seed" min="0" max="2147483647" value="42" required /><button
                     type="button"
-                    aria-label="Randomize seed"
-                    title="Randomize seed"
+                    aria-label="Try another variation"
+                    title="Try another variation"
                     id="random"
                   >
                     <i data-lucide="dices"></i>
@@ -215,11 +216,12 @@
               <p id="cost" hidden></p>
               <div class="pg-submit-line">
               <button type="button" id="reset">Reset</button>
-              <button id="run" class="primary" type="submit">
+              <button id="run" class="primary" type="submit" aria-describedby="cost">
                 <i data-lucide="play"></i><span>Run</span><kbd>⌘ ↵</kbd>
               </button>
               </div>
-              <button id="pg-send" type="button">Try this prompt in Sandbox →</button>
+              <button id="pg-send" type="button">Compare in Sandbox →</button>
+              <a id="pg-leave-guide" href="#playground/browser" hidden>Open full playground →</a>
             </div>
           </form>
           <div class="pg-right">
@@ -228,7 +230,7 @@
               <h2><i data-lucide="image"></i>Result</h2>
               <div class="seg">
                 <button id="preview" aria-pressed="true">Preview</button
-                ><button id="api" aria-pressed="false">Request</button>
+                ><button id="api" aria-pressed="false">Advanced</button>
               </div>
             </div>
             <div class="body">
@@ -252,9 +254,8 @@
               </div>
             </div>
           </div>
-          <section class="pg-overview" aria-label="Model overview">
-            <div class="line"><h2>Overview</h2><button id="pg-more">More examples ↗</button></div>
-            <p id="description"></p>
+          <section class="pg-overview" aria-label="Examples">
+            <div class="line"><h2>Start with an example</h2><button id="pg-more">More examples ↗</button></div>
             <div id="pg-examples"></div>
           </section>
           </div>
@@ -279,7 +280,7 @@
         </div>
         <div id="shortcuts" class="model-shortcuts"></div>
         <div id="collections"></div>
-        <details id="quick-models"><summary>Choose a local model or API provider</summary>
+        <details id="quick-models"><summary>Choose a browser tool, a local model or a paid service</summary>
         <div class="line titleline">
           <h2 id="group">A few to try</h2>
           <a href="#rates">Compare rates</a>
@@ -363,40 +364,32 @@
         ></a>
       </footer>
     </main>
-    <dialog aria-labelledby="setup-title">
+    <dialog aria-labelledby="setup-title" aria-describedby="setup-intro">
       <div class="bar">
         <h2 id="setup-title">How do you want to create?</h2>
         <button id="close" class="quiet" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <div class="body">
-        <p class="setup-intro">OpenFal is a studio for making pictures, videos and speech on your device or with a service you choose.</p>
+        <p id="setup-intro" class="setup-intro">OpenFal is a studio for editing pictures, making videos and turning text into speech.</p>
         <div id="modelChoices" role="group" aria-label="Model selection">
-          <button id="automaticChoice">Use the best model for my computer</button>
-          <button id="manualChoice">Choose a model</button>
+          <button id="automaticChoice" aria-controls="autoModels">Use the best model for my computer</button>
+          <button id="manualChoice" aria-controls="ownModels">Choose a model</button>
         </div>
         <section id="autoModels">
           <p id="modelSummary" aria-live="polite"></p>
           <div id="getApp">
-            <a class="primary" href="https://github.com/imagine-art/OpenFal/releases/latest" rel="noopener" target="_blank">Get OpenFal for this computer</a>
+            <a class="primary" href="https://github.com/imagine-art/OpenFal/releases/latest" rel="noopener" target="_blank" aria-describedby="openHint">Get OpenFal for this computer</a>
             <small id="openHint">Choose your computer, unzip, then open Start OpenFal.</small>
           </div>
           <div id="readyInfo" hidden>
-            <button id="tryLocal" class="primary">Create an image</button>
+            <button id="tryLocal" class="primary">Open image maker</button>
             <button id="reviewModel" class="primary">Review download</button>
             <button id="startComfy" class="primary" hidden>Start ComfyUI</button>
             <a id="getComfy" href="https://www.comfy.org/download" target="_blank" rel="noreferrer">Get ComfyUI</a>
             <button id="checkAgain">Check again</button>
           </div>
-          <a class="first-project" href="#playground/browser/first">
-            <strong>Make your first postcard →</strong>
-            <small>Choose a scene and save a picture here. No account or download needed.</small>
-          </a>
-          <p>More tools for this device</p>
-          <div id="browserModels"><a href="#playground/browser">Try a landscape</a><a href="#playground/sprite">Draw pixel art</a><a href="#speech">Read text aloud</a><a href="#tools/image-upscaler">Upscale a photo</a><a href="#mesh">Make a 3D relief</a><a href="#tools/ai-video-generator">Make a video</a></div>
         </section>
         <section id="ownModels" hidden>
-          <div id="availableModels"></div>
-          <a class="primary" href="#models">Browse all models</a>
           <details id="chooseProvider">
             <summary>Use my provider</summary>
             <p id="providerGuide"></p>
@@ -404,10 +397,30 @@
             <div id="providerList"></div>
             <p><a href="#rates">Compare model rates</a> · <a href="https://platform.imagine.art/" target="_blank" rel="noreferrer">Get your API key ↗</a></p>
           </details>
-          <a href="#colab">Run on Google Colab</a>
-          <p>Browser tools work here. Paid models require a provider key and a separate run.</p>
+          <div id="availableModels"></div>
+          <a class="primary" href="#models">Browse all models</a>
+          <a href="#colab">Prepare a Google Colab notebook</a>
+          <p>Paid models need your own provider key. You can browse models without one.</p>
         </section>
-          <details id="installReview" hidden><summary>Download details</summary><div id="recommend"></div></details>
+        <details id="installReview" hidden><summary>Download details</summary><div id="recommend"></div></details>
+        <div id="setupError" role="alert" hidden></div>
+        <section id="browserStart" aria-label="Start in this browser">
+          <a class="first-project" href="#playground/browser/first">
+            <img id="first-preview" alt="" width="96" height="64" />
+            <span>
+              <strong>Make your first postcard →</strong>
+              <small>Pick a scene and save a picture here. No account or installation needed.</small>
+            </span>
+          </a>
+          <div id="browserModels">
+            <a href="#playground/browser">Try a landscape</a>
+            <a href="#tools/image-upscaler">Enlarge a photo</a>
+            <a href="#mesh">Make a 3D relief</a>
+            <a href="#playground/sprite">Draw pixel art <small>35.6 MB model</small></a>
+            <a href="#speech">Read text aloud <small>About 97 MB</small></a>
+            <a href="#tools/ai-video-generator">Make a video <small>Photos or a model</small></a>
+          </div>
+        </section>
         <details id="manual"><summary>Advanced connection settings</summary>
         <form id="pair">
           <p>
@@ -443,7 +456,6 @@
           browser.
         </p>
         </details>
-        <div id="setupError" role="alert" hidden></div>
       </div>
     </dialog>
     <script type="module" src="./src/app.js"></script>

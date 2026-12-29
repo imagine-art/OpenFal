@@ -46,9 +46,9 @@ export function createRunView({ root, element, inSteps, focus }) {
     const status = final || phase === 'Waiting' ? phase : 'Running'
     if (status === 'Running') active = node.id
     if (final) {
+      if (!settled.has(node.id) && (phase === 'Done' || phase === 'Reused')) progress.value++
       settled.add(node.id)
-      progress.value = settled.size
-      label.textContent = settled.size + ' of ' + events.size
+      label.textContent = progress.value + ' of ' + events.size
     }
     button.dataset.state = status
     button.textContent = kinds[node.type].title + ' · ' + state
@@ -59,7 +59,7 @@ export function createRunView({ root, element, inSteps, focus }) {
     for (const { node } of steps) {
       if (!settled.has(node.id)) report(node, stopped && active === node.id ? 'Stopped' : 'Skipped')
     }
-    const failed = trace.querySelector('[data-state=Failed]')
+    const failed = progress.value !== events.size
     label.textContent =
       (stopped ? 'Stopped' : failed ? 'Needs attention' : 'Complete') +
       ' · ' +

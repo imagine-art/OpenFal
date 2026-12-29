@@ -13,7 +13,9 @@ export function mountPlayground(root, { choose, example, samples, spritePrompts,
   const focus = (state) => {
     root.classList.toggle('pg-wide', state)
     $('#pg-focus').setAttribute('aria-pressed', String(state))
-    $('#pg-focus').setAttribute('aria-label', state ? 'Return to inputs' : 'Focus on result')
+    const title = state ? 'Return to inputs' : 'Focus on result'
+    $('#pg-focus').title = title
+    $('#pg-focus').setAttribute('aria-label', title)
   }
   $('#pg-expand').onclick = () => fold(!root.classList.contains('pg-open'))
   $('#pg-focus').onclick = () => focus(!root.classList.contains('pg-wide'))
@@ -43,7 +45,7 @@ export function mountPlayground(root, { choose, example, samples, spritePrompts,
   $('#pg-copy').onclick = async (e) => {
     const link = new URL(location.href)
     link.search = ''
-    link.hash = 'playground/' + root.dataset.engine
+    link.hash = 'playground/' + root.dataset.engine + (root.hasAttribute('data-guided') ? '/first' : '')
     const button = e.currentTarget
     try {
       await navigator.clipboard.writeText(link.href)
@@ -87,14 +89,20 @@ export function mountPlayground(root, { choose, example, samples, spritePrompts,
         return html`<button
           title=${value}
           @click=${() => {
+            if ($('#pg-fields').inert) return
             example(value)
+            $('#pg-preview').click()
             fold(false)
-            focus(false)
-            $('#prompt').focus()
-            $('#prompt').scrollIntoView({ block: 'nearest' })
+            if (root.hasAttribute('data-guided')) {
+              $('#postcard-scene').focus({ preventScroll: true })
+              $('.result').scrollIntoView({ block: 'start' })
+            } else {
+              $('#prompt').focus()
+              $('#prompt').scrollIntoView({ block: 'nearest' })
+            }
           }}
         >
-          ${provider === 'browser' ? html`<img src=${views.get(value)} alt="" />` : html`<small>Prompt ${i + 1}</small>`}<span
+          ${provider === 'browser' ? html`<img src=${views.get(value)} alt="" />` : html`<small>Example ${i + 1}</small>`}<span
             >${value}</span
           >
         </button>`
@@ -116,6 +124,16 @@ export function mountPlayground(root, { choose, example, samples, spritePrompts,
   }
   return {
     contract: 1,
+    guide(active) {
+      root.toggleAttribute('data-guided', active)
+      $('#pg-leave-guide').hidden = !active
+      if (active) {
+        $('#pg-preview').click()
+        fold(false)
+        $('#postcard-scene').setAttribute('aria-describedby', 'postcard-guide')
+        $('#postcard-scene').focus({ preventScroll: true })
+      } else $('#postcard-scene')?.removeAttribute('aria-describedby')
+    },
     revealProgress() {
       fold(false)
       if (window.matchMedia('(max-width: 730px)').matches)

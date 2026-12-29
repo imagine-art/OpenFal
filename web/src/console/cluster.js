@@ -64,6 +64,7 @@ export async function clusterPanel({ paint, runner, note, handle, signal }) {
     }
   })
   async function inspect() {
+    state = logs = undefined
     state = await call('inspect', { id: profile.id })
   }
   async function change(task, details) {
@@ -72,9 +73,9 @@ export async function clusterPanel({ paint, runner, note, handle, signal }) {
       (task === 'stop' ? 'This removes the workload and its workers. Save outputs first.' :
         'Your cluster may charge for running workers. Review the result before retrying.'))) return
     const version = state.resource?.version || null
+    state = logs = undefined
     const message = await call(task, { id: profile.id, version, confirm: profile.id, ...details })
     note(message.message)
-    logs = undefined
     await inspect()
   }
   const start = work('Checking your cluster and submitting…', e => {
@@ -107,11 +108,13 @@ export async function clusterPanel({ paint, runner, note, handle, signal }) {
       ${item ? html`<p>Created ${new Date(item.created).toLocaleString()}</p>
         ${item.url ? html`<p>Internal service address</p><pre>${item.url}</pre>` : nothing}
         ${item.conditions.map(c => html`<p>${c.type} · ${c.status} ${c.reason || ''}</p>`)}
-        ${profile.kind === 'batch' ? html`<p>${item.active || 0} active · ${item.succeeded || 0} complete · ${item.failed || 0} failed</p>` : nothing}
+        ${profile.kind === 'batch' ? html`<p>${item.active ?? '—'} active · ${item.succeeded ?? '—'} complete · ${item.failed ?? '—'} failed</p>` : nothing}
         ${state.revisions.map(rev => {
-          const percent = item.traffic?.find(t => t.revisionName === rev.name)?.percent
+          const routes = item.traffic?.filter(t => t.revisionName === rev.name)
+          const percent = routes?.length && routes.every(t => Number.isFinite(t.percent))
+            ? routes.reduce((sum, t) => sum + t.percent, 0) : null
           return html`<div class="oc-entry"><b>${rev.name}</b>
-            <span>${rev.ready ? 'Ready' : 'Unavailable'} · ${percent ?? 0}% of traffic</span>
+            <span>${rev.ready ? 'Ready' : 'Unavailable'} · ${percent == null ? 'Traffic share unavailable' : percent + '% of traffic'}</span>
             ${writable && rev.ready && percent !== 100 ? html`<button ?disabled=${!!busy}
               @click=${work('Switching traffic…', () => change('rollback', { revision: rev.name }))}>Use this revision</button>` : nothing}
           </div>`
@@ -160,8 +163,9 @@ export async function clusterPanel({ paint, runner, note, handle, signal }) {
       <p role="status">${busy}</p>
       ${state ? overview() : nothing}`)
   }
-  draw()
-  ;({ profiles, writable } = await call('profiles'))
+  const settings = await call('profiles')
+  profiles = settings.profiles
+  writable = settings.writable
   profile = profiles[0]
   draw()
 }

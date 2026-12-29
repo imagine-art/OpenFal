@@ -34,12 +34,12 @@ export function workflowProgress(registry, cache, requests) {
       }
     }
   }
-  async function replace(graph, reusable, explicit = false) {
+  async function replace(graph, reusable, explicit = false, restart = false) {
     if (!explicit && !matches(graph)) return false
     const name = graph.name
     const previous = saved
     const run = { name, version: revision(graph, registry), token: crypto.randomUUID() }
-    const rows = [...new Set([...reusable, ...requests.keys()])].map((id) => step(name, id))
+    const rows = restart ? [] : [...new Set([...reusable, ...requests.keys()])].map((id) => step(name, id))
     await transaction('rw', async () => {
       if (!explicit && (await db.runs.get(name))?.token !== previous.token)
         throw Error('Another tab changed this workflow. Reopen it before running.')

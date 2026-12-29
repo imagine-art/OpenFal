@@ -137,6 +137,19 @@ export function falSchema(fetcher = fetch) {
     },
   }
 }
+export function openProviderSetup(runner) {
+  if (!runner?.open) {
+    location.hash = 'keys'
+    return
+  }
+  runner.open(true)
+  const setup = globalThis.document?.querySelector('#chooseProvider')
+  if (setup) {
+    setup.open = true
+    setup.querySelector('summary')?.focus()
+  }
+}
+
 export function falOperations(runner) {
   const call = (action, endpoint, requestId) => runner.inference({ action, endpoint, requestId })
   return {
@@ -145,7 +158,8 @@ export function falOperations(runner) {
     name: 'fal',
     ready: (endpoint) =>
       endpoint?.startsWith('local/') ? !!runner.status : !!runner.status?.providers?.includes('fal'),
-    connect: () => runner.open(),
+    connect: (endpoint) => typeof endpoint === 'string' && endpoint.startsWith('local/')
+      ? runner.open() : openProviderSetup(runner),
     run: (endpoint, input, signal) => runner.inference({ action: 'run', endpoint, input, confirmed: true }, signal),
     readLog: (endpoint, id) => call('stream', endpoint, id),
     async submit(endpoint, input) {

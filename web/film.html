@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video timeline · OpenFal</title>
+</head>
+<body>
+  <main>
+    <aside>
+      <h1>Make a film from your own clips, photos and recordings.</h1>
+      <div id="sources"><button id="example">Try two photos</button>
+        <label>Frame <select id="shape"><option>Wide</option><option>Square</option><option>Tall</option></select></label>
+      </div>
+      <omni-media></omni-media>
+      <omni-text></omni-text>
+    </aside>
+    <section id="preview" aria-label="Preview"></section>
+  </main>
+  <div id="transport">
+    <button id="start">Rewind</button>
+    <input id="seek" type="range" min="0" value="0" max="1" step="1" aria-label="Playhead">
+    <output id="time"></output>
+    <label hidden id="sound">Volume <input type="range" value="0" min="0" max="100"></label>
+  </div>
+  <omni-timeline></omni-timeline>
+  <script type="module" src="./src/tools/film-screen.js"></script>
+</body>
+</html>

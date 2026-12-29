@@ -1,0 +1,27 @@
+:root {font:14px/1.45 'Inter Variable', sans-serif; color:#f6f7f9; color-scheme:dark; background:#101113}
+* {box-sizing:border-box}
+body {margin:0; display:grid; height:100dvh; grid-template-rows:minmax(220px,1fr) auto minmax(155px,38%); overflow:auto}
+main {display:grid; grid-template-columns:minmax(210px,24%) minmax(0,1fr); min-height:0}
+aside {padding:16px; background:#1c1d20; border-top:1px solid #393b41; overflow:auto}
+h1 {font-size:15px; font-weight:550; line-height:1.5; margin:0 0 10px}
+#preview {padding:10px; min-height:0; container-type:size; overflow:hidden}
+#preview > * {display:block; height:100%}
+omni-media, omni-text {display:block; position:relative; height:auto; overflow:visible}
+omni-timeline {min-height:0; min-width:0; background:#191a1d; border-top:1px solid #373941; touch-action:none}
+#transport, #sources, label {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+#transport {padding:6px 12px}
+#seek {flex:1; min-width:52px}
+#sound input {width:88px}
+output {font-variant-numeric:tabular-nums}
+input {accent-color:#9bbdff}
+button, select {border:1px solid #43464b; background:#292b30; color:inherit; font:inherit; padding:6px 9px; border-radius:8px; max-width:100%; cursor:pointer}
+button:hover {border-color:white}
+[hidden] {display:none}
+@media (max-width:650px) {
+  :root {font-size:12px}
+  main {grid-template-columns:130px minmax(0,1fr)}
+  aside {padding:7px}
+  aside h1 {font-size:12px}
+  #preview {padding:4px}
+  #transport {gap:4px; padding:4px}
+}

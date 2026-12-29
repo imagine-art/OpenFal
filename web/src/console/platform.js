@@ -15,8 +15,8 @@ const actions = {
 }
 const warnings = {
   deleteRequestPayloads: 'This permanently removes the saved request and its output files.',
-  updateStorageSettings: 'This replaces both settings. Clearing file access makes new uploads public.',
-  setStorageFileAcl: 'This replaces all access rules. Allowing everyone makes the file public.',
+  updateStorageSettings: 'Load your current settings first. Saving replaces both settings. Clearing file access makes new uploads public.',
+  setStorageFileAcl: 'Load the current rules for this file first. Saving replaces all access rules. Allowing everyone makes the file public.',
   signStorageFileUrl: 'Anyone with the new link can open this file until the link expires.',
   serverlessFlushAppQueue: 'This removes all waiting requests for this app.',
   deleteComputeInstance: 'This permanently removes this instance.',
@@ -31,7 +31,8 @@ function field({ name, schema, required }, op) {
   const options = schema.enum || (type === 'boolean' && ['true', 'false'])
   const storedFile = name === 'url' && op.path.startsWith('/storage/files/')
   const suggestion = storedFile ? 'Original upload URL without extra parameters' :
-    schema.format || (schema.anyOf?.[0]?.format === 'date-time' ? 'YYYY-MM-DD' : '')
+    schema.format === 'date-time' || schema.anyOf?.some(option => option.format === 'date-time')
+      ? '2026-12-01T00:00:00Z' : schema.format || ''
   const preset = name === 'Idempotency-Key' ? crypto.randomUUID() :
     op.id === 'getModels' && name === 'limit' ? '10' : ''
   const numeric = ['integer', 'number'].includes(type)
@@ -97,7 +98,8 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
           show(view())
         }
       } finally {
-        show(html`${view()}<p>Stream ended. Showing up to the last 100,000 characters.</p>
+        show(html`${status}${logs ? html`<pre>${logs}</pre>` : nothing}
+          <p>${logs ? 'Stream ended. Showing up to the last 100,000 characters.' : 'Stream ended without log entries.'}</p>
           ${logs && html`<button @click=${() => download(new Blob([logs]), 'logs.txt')}>Save logs</button>`}`)
       }
       return
@@ -163,6 +165,16 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
     if (op.id === 'updateStorageSettings' &&
         (!request.body || !['initial_acl', 'expiration_duration_seconds'].every(k => Object.hasOwn(request.body, k))))
       throw Error('Supply both settings. Use null only to reset a setting.')
+    if (readBeforeEdit) {
+      const acl = op.id === 'setStorageFileAcl' ? request.body : request.body.initial_acl
+      if (!(op.id === 'updateStorageSettings' && acl === null) && !['allow', 'forbid', 'hide'].includes(acl?.default))
+        throw Error('Load the current settings or choose a default access rule of allow, forbid or hide.')
+      if (op.id === 'updateStorageSettings') {
+        const seconds = request.body.expiration_duration_seconds
+        if (seconds !== null && (!Number.isInteger(seconds) || seconds < 1))
+          throw Error('Set expiry to a positive whole number of seconds or null to reset it.')
+      }
+    }
     const summary = hasFile ? request.body.name : request.body ? json(request.body) : ''
     if (change && !confirm(title(op) + ' on your hosted account?\n' + json(params) + '\n' +
         summary.slice(0, 1500) + '\n' + (warnings[op.id] || 'This changes live data and may be irreversible.'))) return
@@ -202,7 +214,8 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
         <h2>Create a hosted key</h2>
         <p>Sign in to the provider to create a key and choose its permissions. Existing API keys cannot create other keys.</p>
         <a class="oc-main" href="https://fal.ai/dashboard/keys" target="_blank" rel="noreferrer">Open key dashboard</a>
-        <p>Keep the new key private. Open <b>Start with provider</b> and select fal to use it on this computer.</p>
+        <p>Keep the new key private. Open <b>Start with provider</b> and select fal to use it on this computer.
+          <a href="#keys">Check provider setup →</a></p>
         <a href="#platform/listApiKeys">Check your keys</a>
       </div>` : html`<form class="oc-form" autocomplete="off" @input=${edited} @submit=${handle(submit)}>
         <fieldset>
@@ -210,7 +223,8 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
           ${availability && html`<small>${availability}</small>`}
           ${warnings[op.id] && html`<p role="note">${warnings[op.id]}</p>`}
           ${requiresKey ? html`<p>Requires your own fal key. Close the local app, open <b>Start with provider</b>,
-            choose fal and enter the key in the private prompt. Reconnect here.</p>` :
+            choose fal and enter the key in the private prompt. Reconnect here.
+            <a href="#keys">Check provider setup →</a></p>` :
             html`<p>${op.auth ? 'Uses your connected account.' : 'Public data. No provider key needed.'}
             ${change ? 'You’ll review the change before it is sent.' : ''}</p>`}
           ${fields.length ? html`<div class="pa-fields">${fields.map(p => field(p, op))}</div>` : nothing}

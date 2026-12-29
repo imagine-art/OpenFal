@@ -1,11 +1,12 @@
 import { handOff } from './bridge.js'
 import { speechLimits, voices } from './speech.js'
-import { editHistory } from './history.js'
+import { editHistory } from './edit-history.js'
+import { download } from '../console/store.js'
 import { validateInput } from '../models/schema.js'
 
 export const recordingText = 'The kettle is singing. Let us take a break and make some tea.'
 
-export function speechInput({ $, controls, accent, error }) {
+export function speechInput({ $, controls, accent, error, action, status }) {
   const accents = $('[aria-label=Accent]')
   const available = voices[accent]
   const { minSpeed, maxSpeed, characters } = speechLimits
@@ -29,7 +30,12 @@ export function speechInput({ $, controls, accent, error }) {
     <select aria-label="Input format"><option value="form">Form</option><option value="json">Advanced · JSON</option></select>
     </div>
     <label><textarea id="mf-script" rows="5" aria-describedby="speech-count" spellcheck="true"></textarea></label>
-    <div class="mf-bars"><small id="speech-count" data-count></small><button data-example>Use example</button></div>
+    <small id="speech-count" data-count></small>
+    <div class="mf-bars">
+      <input type="file" accept=".txt,.json,text/plain,application/json" hidden>
+      <button data-import-script>Open script</button><button data-save-script>Download script</button>
+      <button data-example>Use example</button>
+    </div>
     <details><summary>Voice and speed<span></span></summary>
     <label>Voice<select aria-label="Voice"></select></label>
     <label for="mf-speed">Speed <output></output><input id="mf-speed" type="range" aria-label="Speed" min="${minSpeed}" max="${maxSpeed}" step="any" value="1"></label>
@@ -57,13 +63,16 @@ export function speechInput({ $, controls, accent, error }) {
     script.setAttribute('aria-invalid', !json && script.value.length > characters)
   }
   const readForm = () => ({ prompt: script.value, voice: voice.value, speed: slider.valueAsNumber })
-  function readJson() {
+  function readJson(text = script.value) {
     let data
     try {
-      data = JSON.parse(script.value)
+      data = JSON.parse(text)
     } catch {
       throw Error('Check the JSON punctuation or choose Use example to start again.')
     }
+    const other = accent === 'american' ? 'british' : 'american'
+    if (voices[other].includes(data?.voice))
+      throw Error('Choose the ' + (other === 'american' ? 'American' : 'British') + ' accent to use this voice.')
     validateInput(settings, data)
     return data
   }
@@ -89,21 +98,71 @@ export function speechInput({ $, controls, accent, error }) {
     if (!json && slider.valueAsNumber !== params.speed)
       error(Error('This device uses speeds from ' + minSpeed + '× to ' + maxSpeed + '×. Review the adjusted speed before running.'))
   }
-  const history = editHistory(controls, () => ({ ...readForm(), format: mode.value }), (state) => {
+  // Keep the source as typed, including whitespace and unfinished JSON.
+  // A draft can be saved before it is ready to send to the speech engine.
+  const state = () => ({ ...readForm(), format: mode.value })
+  function apply(state) {
     show(state, state.format)
     script.value = state.prompt
     script.oninput()
-  })
-  script.onchange = voice.onchange = slider.onchange = history.capture
+  }
+  let history, edits
+  function startHistory(saved) {
+    edits?.abort()
+    edits = new AbortController()
+    history = editHistory({ initial: state(), saved, apply, toolbar: controls, scope: controls, signal: edits.signal })
+  }
+  const capture = () => history.commit(state())
+  script.onchange = voice.onchange = slider.onchange = capture
+  const input = controls.querySelector('[type=file]')
+  $('[data-import-script]').onclick = () => input.click()
+  input.onchange = () => {
+    const file = input.files[0]
+    input.value = ''
+    if (!file) return
+    action(async (signal) => {
+      if (file.size > 1024 * 1024) throw Error('Choose a text or JSON script up to 1 MB.')
+      const json = /\.json$/i.test(file.name) || file.type === 'application/json'
+      if (!json && !/\.txt$/i.test(file.name) && file.type !== 'text/plain')
+        throw Error('Choose a plain text or JSON script.')
+      const text = await file.text()
+      if (signal.aborted) return
+      if (json) {
+        const params = readJson(text)
+        show(params, 'json')
+        script.value = text
+        script.oninput()
+      } else {
+        // Plain text can replace an unfinished JSON draft. Undo still
+        // restores the original source, including any syntax errors.
+        let params
+        try { params = read() } catch { params = readForm() }
+        show({ ...params, prompt: text })
+      }
+      capture()
+      status('Script opened. Run to hear it with the selected voice.')
+    })
+  }
+  $('[data-save-script]').onclick = () => {
+    try {
+      const text = mode.value === 'json' ? script.value : JSON.stringify(readForm(), null, 2)
+      readJson(text)
+      download(new Blob([text], { type: 'application/json' }), 'openfal-speech.json')
+      $('[role=alert]').textContent = ''
+      status('Downloaded the script with its voice and speed.')
+    } catch (e) {
+      error(e)
+    }
+  }
   for (const b of presets) b.onclick = () => {
     slider.value = b.dataset.speed
     slider.oninput()
-    history.capture()
+    capture()
   }
   mode.onchange = () => {
     try {
       show(mode.value === 'json' ? readForm() : readJson(), mode.value)
-      history.capture()
+      capture()
     } catch (e) {
       mode.value = 'json'
       error(e)
@@ -119,21 +178,24 @@ export function speechInput({ $, controls, accent, error }) {
   }
   function reset() {
     show(example, mode.value)
-    history.capture()
+    capture()
   }
   $('[data-example]').onclick = reset
   return {
     read,
     show: (input) => {
       show(input)
-      history.reset()
+      startHistory()
     },
     reset,
-    snapshot: () => ({ draft: read(), format: mode.value, expanded: details.open }),
-    restore: ({ draft, format, expanded }) => {
-      show(draft, format)
+    snapshot() {
+      capture()
+      return { history: history.snapshot(), expanded: details.open }
+    },
+    restore: ({ draft, format, expanded, history }) => {
+      if (!history) show(draft, format)
+      startHistory(history)
       details.open = expanded
-      history.reset()
     },
   }
 }

@@ -8,7 +8,8 @@ import {
   Texture,
   SRGBColorSpace,
 } from 'three'
-import { db, saveAsset } from './console/store.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { db, download, saveAsset } from './console/store.js'
 import { editHistory } from './media/projects.js'
 import { landscape } from './landscape.js'
 import { handOff, readResult } from './media/bridge.js'
@@ -79,40 +80,74 @@ function globe(canvas, kind) {
   }
 }
 
-function viewer(canvas) {
+function viewer(canvas, screen, { start, change, end }) {
   let renderer
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: true })
   if (gl) renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, preserveDrawingBuffer: true })
   const flat = renderer ? null : canvas.getContext('2d')
   const camera = new PerspectiveCamera(72, 1, 0.1, 10)
+  camera.position.z = camera.fov
+  const controls = new OrbitControls(camera, canvas)
+  controls.enablePan = false
+  controls.minDistance = 30
+  controls.maxDistance = 100
+  controls.addEventListener('start', start)
+  controls.addEventListener('change', () => change({
+    yaw: -controls.getAzimuthalAngle() / radians,
+    pitch: controls.getPolarAngle() / radians - 90,
+    fov: controls.getDistance(),
+  }))
+  controls.addEventListener('end', end)
   const scene = new Scene()
   const shape = new SphereGeometry(4, 96, 64)
   shape.scale(-1, 1, 1)
   const texture = new Texture()
   texture.colorSpace = SRGBColorSpace
   const material = new MeshBasicMaterial({ map: texture })
-  scene.add(new Mesh(shape, material))
+  const sphere = new Mesh(shape, material)
+  scene.add(sphere)
+  let aspect
   return {
-    set(image) {
+    set(image, savedAspect) {
+      aspect = savedAspect
       texture.image = image
       texture.needsUpdate = true
     },
+    orbit(elapsed) {
+      controls.autoRotate = true
+      controls.update(elapsed)
+      controls.autoRotate = false
+    },
     draw({ yaw, pitch, fov }) {
-      if (!texture.image || !canvas.clientWidth) return
+      if (!texture.image || !screen.clientWidth || !screen.clientHeight) return
+      // Keep the saved composition when opening a desktop view on a phone or vice versa.
+      const ratio = aspect || screen.clientWidth / screen.clientHeight
+      const displayWidth = Math.min(screen.clientWidth, screen.clientHeight * ratio)
+      const displayHeight = displayWidth / ratio
+      canvas.style.width = displayWidth + 'px'
+      canvas.style.height = displayHeight + 'px'
       const dpr = Math.min(devicePixelRatio, 2)
-      const width = Math.round(canvas.clientWidth * dpr),
-        height = Math.round(canvas.clientHeight * dpr)
+      const width = Math.max(1, Math.round(displayWidth * dpr)),
+        height = Math.max(1, Math.round(displayHeight * dpr))
+      // OrbitControls handles dragging, wheel and pinch. Use its distance as
+      // the field of view and keep the camera at the centre of the panorama.
+      controls.rotateSpeed = -fov / 360
+      controls.minPolarAngle = fov / 2 * radians
+      controls.maxPolarAngle = Math.PI - controls.minPolarAngle
+      camera.position.setFromSphericalCoords(fov, (pitch + 90) * radians, -yaw * radians)
+      camera.lookAt(controls.target)
       if (renderer) {
         if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false)
         camera.aspect = width / height
         camera.fov = fov
         camera.updateProjectionMatrix()
-        camera.rotation.set(pitch * radians, -yaw * radians, 0, 'YXZ')
+        sphere.position.copy(camera.position)
         renderer.render(scene, camera)
       } else {
         // Software fallback for browsers without a WebGL2 device.
-        canvas.width = width
-        canvas.height = height
+        if (canvas.width !== width) canvas.width = width
+        if (canvas.height !== height) canvas.height = height
+        flat.clearRect(0, 0, width, height)
         const h = (height * 180) / fov,
           w = 2 * h,
           y = (height - h) / 2 + (pitch * h) / 180
@@ -122,6 +157,7 @@ function viewer(canvas) {
       }
     },
     dispose() {
+      controls.dispose()
       shape.dispose()
       material.dispose()
       texture.dispose()
@@ -135,29 +171,42 @@ const markup = `
 <div class="wo-hero">
  <nav class="wo-nav" aria-label="Worlds navigation">
   <a href="#home" class="wo-logo"><img src="./logo-on-light.svg" alt="OpenFal home"></a>
-  <div><a href="#explore">●　Products</a><a href="https://github.com/imagine-art/OpenFal#quick-start">Docs</a><a href="#models/q=world">World models</a><a href="#tools">Tools</a><a href="#workflows">●　Workflows</a></div>
-  <div><a href="#mesh">3D editor</a><a href="#playground">Try a model</a></div>
+  <button class="wo-menu" aria-expanded="false" aria-controls="wo-links">Menu</button>
+  <div id="wo-links">
+   <details name="wo-dropdown"><summary>Products</summary><div>
+    <a href="#explore">Explore models</a><a href="#serverless">Serverless</a>
+    <a href="#compute">Compute</a><a href="#workflows">Workflows</a>
+   </div></details>
+   <a href="https://github.com/imagine-art/OpenFal#quick-start">Docs</a>
+   <a href="#tools">Tools</a><a href="#mesh">3D editor</a>
+   <details name="wo-dropdown"><summary>Resources</summary><div>
+    <a href="#connectors">MCP</a><a href="#templates">Workflow templates</a>
+    <a href="#release-notes">Changelog</a><a href="https://github.com/imagine-art/OpenFal/issues">Support</a>
+   </div></details>
+  </div>
+  <div class="wo-actions"><a href="#assets">Saved files</a><a href="#models/q=world">World models</a></div>
  </nav>
- <div class="wo-orbs">${presets.map((name, i) => `<button aria-label="Explore ${name}" data-scene="${i}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div>
+ <div class="wo-orbs">${presets.map((name, i) => `<button aria-label="Explore ${name}" title="Explore ${name}" data-scene="${i}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div>
  <h1>Worlds</h1>
- <div class="wo-bottom"><p>Look around a panorama, save a view or turn it into 3D.</p><button data-enter>Open viewer ↘</button></div>
+ <div class="wo-bottom"><p>Look around a panorama and save a view.</p><button data-enter>Open viewer ↘</button></div>
 </div>
-<div class="wo-studio">
- <div class="wo-bar"><h2>Panorama viewer</h2>
+<div class="wo-studio" role="region" aria-label="Panorama editor">
+ <div class="wo-bar"><h2 tabindex="-1">Panorama viewer</h2><button data-back>Back to Worlds ↑</button>
  <label class="wo-upload">Upload panorama<input aria-label="Upload panorama" type="file" accept="image/jpeg,image/png,image/webp"></label>
  <select aria-label="Panorama source">${presets.map((s, i) => `<option value="sample:${i}">Example · ${s}</option>`).join('')}<optgroup label="My images"></optgroup></select>
  <select aria-label="Saved views"><option value="">Saved views</option></select>
  </div>
  <details class="wo-create">
   <summary>Generate a panorama · paid provider key</summary>
+  <p>Iris360 Fast uses your paid fal key. Only your description and any reference you select are sent. <a href="#setup/manual" data-setup>Set up a key</a></p>
   <label>Describe the scene<textarea rows="2" maxlength="2000">An empty hillside observatory overlooking a mountain valley at sunrise</textarea></label>
   <label><input type="checkbox" data-reference> Include my current panorama as a reference</label>
-  <div><button data-create>Generate with Iris360 Fast</button><button data-stop hidden>Stop</button> <a href="#jobs">Queue</a></div>
+  <div><button data-create>Generate with Iris360 Fast</button><button data-stop hidden>Stop</button> <a href="#jobs" target="_blank" rel="noopener">Queue ↗</a></div>
   <p aria-live="polite"></p>
  </details>
  <div class="wo-screen">
-  <canvas tabindex="0" aria-label="Panorama. Drag or use arrow keys to look around. Scroll to zoom."></canvas>
-  <output></output>
+  <canvas tabindex="0" aria-label="Panorama. Drag or use arrow keys to look around. Scroll or pinch to zoom."></canvas>
+  <output aria-live="off"></output>
   <button data-full aria-label="Toggle fullscreen">⛶</button>
  </div>
  <div class="wo-controls">
@@ -169,8 +218,9 @@ const markup = `
   <button data-save>Save view</button><button data-download>Download PNG ↓</button><button data-mesh>Use this view in 3D →</button>
  </div>
  <p role="status" data-message>Choose an image or drop a panorama here.</p>
- <footer><p>Drag to look around. Choose a panorama twice as wide as it is tall for a seamless view. Pictures stay on this device.</p>
+ <footer><p>Drop a JPEG, PNG or WebP up to 32 MB here. A 360° picture twice as wide as it is tall works best. Keep the original in Assets to reopen a saved view.</p>
  <a href="#assets">See saved views in Assets ↗</a>
+ <a href="#models/capability=Worlds">Explore world models ↗</a>
  <a href="#mesh">Make a relief from a photo ↗</a>
  <a href="#detail/fal-ai%2Fhyper3d%2Frodin%2Fv2.5">Open Rodin · provider key required ↗</a></footer>
 </div>`
@@ -181,6 +231,38 @@ export function mountWorlds(host, route, savedView, runner) {
   const on = (el, name, fn, options = {}) =>
     el.addEventListener(name, fn, { ...options, signal: controller.signal })
   const find = (selector) => host.querySelector(selector)
+  const nav = find('.wo-nav')
+  const menu = find('.wo-menu')
+  function closeMenu() {
+    menu.setAttribute('aria-expanded', 'false')
+    nav.querySelectorAll('details[open]').forEach((details) => { details.open = false })
+  }
+  on(menu, 'click', () => {
+    if (menu.getAttribute('aria-expanded') === 'true') closeMenu()
+    else menu.setAttribute('aria-expanded', 'true')
+  })
+  on(nav, 'keydown', (event) => {
+    if (event.key !== 'Escape') return
+    const dropdown = nav.querySelector('details[open]')
+    if (dropdown) {
+      dropdown.open = false
+      dropdown.querySelector('summary').focus()
+    } else if (menu.getAttribute('aria-expanded') === 'true') {
+      closeMenu()
+      menu.focus()
+    }
+  })
+  on(document, 'click', (event) => {
+    if (!nav.contains(event.target) || event.target.closest('a')) closeMenu()
+  })
+  on(document, 'focusin', (event) => {
+    if (!nav.contains(event.target)) closeMenu()
+    else {
+      const dropdown = nav.querySelector('details[open]')
+      if (dropdown && !dropdown.contains(event.target)) dropdown.open = false
+    }
+  })
+  on(matchMedia('(max-width: 900px)'), 'change', closeMenu)
   const stage = find('.wo-studio'),
     screen = find('.wo-screen'),
     canvas = find('.wo-screen canvas')
@@ -189,17 +271,30 @@ export function mountWorlds(host, route, savedView, runner) {
   const status = find('[data-message]'),
     spin = find('[data-spin]'),
     zoom = find('[type=range]')
+  const creator = find('.wo-create')
+  const promptField = find('.wo-create textarea')
+  const referenceField = find('[data-reference]')
+  const generate = find('[data-create]')
+  const stop = find('[data-stop]')
+  const note = find('.wo-create [aria-live]')
   const art = [...host.querySelectorAll('.wo-orbs canvas')].map(globe)
   const toolbar = find('.wo-controls')
   const fullscreen = find('[data-full]')
   fullscreen.hidden = !screen.requestFullscreen || !document.fullscreenEnabled
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const view = viewer(canvas)
+  const view = viewer(canvas, screen, {
+    start: () => rotate(false),
+    change(next) {
+      if (!source || changing) return
+      pose = next
+      draw()
+    },
+    end: changed,
+  })
   let frame,
     previous = 0,
     heroTime = -100,
     turn = 0,
-    drag,
     orbit = false,
     pose = initial(),
     source = '',
@@ -218,18 +313,22 @@ export function mountWorlds(host, route, savedView, runner) {
     pose.pitch = clamp(pose.pitch, -90 + pose.fov / 2, 90 - pose.fov / 2)
     zoom.value = 130 - pose.fov
     find('output').textContent =
-      `${Math.round(pose.yaw)}° yaw　${Math.round(pose.pitch)}° pitch　${pose.fov}° FOV`
+      `${Math.round(pose.yaw)}° yaw　${Math.round(pose.pitch)}° pitch　${Math.round(pose.fov)}° FOV`
     view.draw(pose)
   }
   function block(loading) {
     changing = loading
     toolbar.inert = screen.inert = loading || !source
+    generate.disabled = loading || !!job
+    referenceField.disabled = loading || !source || !!job
     screen.setAttribute('aria-busy', String(loading))
   }
   function changed() {
     if (!source || changing) return
-    views.value = ''
+    const last = edits.snapshot().value
+    if (last.yaw === pose.yaw && last.pitch === pose.pitch && last.fov === pose.fov) return
     edits.commit({ ...pose })
+    views.value = ''
   }
   function camera(saved) {
     editing?.abort()
@@ -237,14 +336,15 @@ export function mountWorlds(host, route, savedView, runner) {
     edits = editHistory({
       toolbar, signal: editing.signal, initial: { ...pose }, saved,
       apply(next) {
-        rotate(false)
+        rotate(false, false)
         views.value = ''
         pose = { ...next }
         draw()
       },
     })
   }
-  function rotate(value) {
+  function rotate(value, commit = true) {
+    if (orbit && !value && commit) changed()
     orbit = value
     spin.setAttribute('aria-pressed', String(value))
   }
@@ -255,10 +355,7 @@ export function mountWorlds(host, route, savedView, runner) {
         art.forEach((fn) => fn(now / 1000))
         heroTime = now
       }
-      if (orbit) {
-        pose.yaw += Math.min(now - previous, 80) * 0.012
-        draw()
-      }
+      if (orbit) view.orbit(Math.min(now - previous, 80) / 1000)
     }
     previous = now
     frame = requestAnimationFrame(loop)
@@ -274,12 +371,14 @@ export function mountWorlds(host, route, savedView, runner) {
     if (!alive) return
     const group = sources.querySelector('optgroup')
     group.replaceChildren()
+    const selected = views.value
     views.length = 1
     for (const row of rows) {
       if (row.version === 1) views.add(new Option(row.name, row.id))
       else group.append(new Option(row.name, row.id))
     }
     if (source) sources.value = source
+    views.value = selected
   }
   async function load(id, viewId = '') {
     const ticket = ++turn
@@ -288,31 +387,34 @@ export function mountWorlds(host, route, savedView, runner) {
     say('Opening panorama…')
     try {
       const saved = viewId && (await db.assets.get(viewId))?.world
-      if (viewId && !saved) throw Error('That view is gone. Choose a different panorama.')
+      if (viewId && saved?.version !== 1) throw Error('That view is unavailable.')
       if (saved) id = saved.source
+      if (typeof id !== 'string') throw Error('The original panorama is missing.')
       let data
       if (id.startsWith('sample:')) {
         const n = Number(id.slice(7))
+        if (!presets[n]) throw Error('That example is unavailable.')
         data = landscape({ prompt: presets[n], seed: 34 + n, width: 1600, height: 800 })
       } else data = (await db.assets.get(id))?.data
       if (!/^data:image\/(jpeg|png|webp);base64,/.test(data))
-        throw Error('Source image missing. Choose another panorama.')
+        throw Error('The original panorama is missing.')
       const image = new Image()
       image.src = data
       await image.decode()
       if (!alive || ticket !== turn) return
       dataURL = data
-      view.set(image)
+      view.set(image, saved?.aspect)
       pose = { ...(saved?.pose || initial()) }
       source = id
       sources.value = id
-      if (saved?.prompt != null) find('.wo-create textarea').value = saved.prompt
-      find('[data-reference]').checked = !!saved?.reference
+      if (saved?.prompt != null) promptField.value = saved.prompt
+      if (saved?.creatorOpen != null) creator.open = saved.creatorOpen
+      referenceField.checked = !!saved?.reference
       camera(saved?.history)
       views.value = viewId
       draw()
       say((saved ? 'Opened saved view. ' : id.startsWith('sample:') ? 'Example panorama. ' : '') +
-        'Drag to orbit or use the arrow keys. Scroll to zoom.')
+        'Drag to orbit or use the arrow keys. Scroll or pinch to zoom.')
     } catch (e) {
       if (alive && ticket === turn) {
         sources.value = source
@@ -323,34 +425,38 @@ export function mountWorlds(host, route, savedView, runner) {
       if (alive && ticket === turn) block(false)
     }
   }
-  async function upload(file, signal) {
+  async function readImage(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 32 * 1024 * 1024)
+      throw Error('Choose a JPEG, PNG or WebP up to 32 MB.')
+    const image = await createImageBitmap(file).catch(() => {
+      throw Error('This picture could not be opened.')
+    })
+    const tooBig = image.width * image.height > 48000000
+    image.close()
+    if (tooBig) throw Error('Choose a panorama up to 48 megapixels.')
+    return new Promise((ok, fail) => {
+      const r = new FileReader()
+      r.onload = () => ok(r.result)
+      r.onerror = () => fail(r.error)
+      r.readAsDataURL(file)
+    })
+  }
+  async function upload(file) {
     if (!file) return
     const ticket = ++turn
     rotate(false)
     block(true)
     say('Opening photo…')
     try {
-      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 32 * 1024 * 1024)
-        throw Error('Choose a JPEG, PNG or WebP up to 32 MB.')
-      const image = await createImageBitmap(file)
-      const tooBig = image.width * image.height > 48000000
-      image.close()
-      if (tooBig) throw Error('Choose a panorama up to 48 megapixels.')
-      const data = await new Promise((ok, fail) => {
-        const r = new FileReader()
-        r.onload = () => ok(r.result)
-        r.onerror = () => fail(r.error)
-        r.readAsDataURL(file)
-      })
-      if (!alive || signal?.aborted || ticket !== turn) return
+      const data = await readImage(file)
+      if (!alive || ticket !== turn) return
       const id = await saveAsset(data, file.name, 'Panoramas')
-      if (!alive || signal?.aborted || ticket !== turn) return
+      if (!alive || ticket !== turn) return
       await refresh()
-      if (!alive || signal?.aborted || ticket !== turn) return
+      if (!alive || ticket !== turn) return
       views.value = ''
       await load(id)
     } catch (e) {
-      if (signal) throw e
       if (alive && ticket === turn) say(e.message + ' Check the file and available browser storage.')
     } finally {
       if (alive && ticket === turn) block(false)
@@ -358,9 +464,15 @@ export function mountWorlds(host, route, savedView, runner) {
   }
   const enter = () => {
     stage.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' })
-    canvas.focus({ preventScroll: true })
+    const target = screen.inert ? find('h2') : canvas
+    target.focus({ preventScroll: true })
   }
   on(find('[data-enter]'), 'click', enter)
+  on(find('[data-back]'), 'click', () => {
+    rotate(false)
+    host.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' })
+    find('[data-enter]').focus({ preventScroll: true })
+  })
   host.querySelectorAll('[data-scene]').forEach((b) =>
     on(b, 'click', () => {
       views.value = ''
@@ -375,6 +487,7 @@ export function mountWorlds(host, route, savedView, runner) {
   on(views, 'change', () => {
     if (views.value) load(null, views.value)
   })
+  on(creator, 'input', () => { views.value = '' })
   on(find('[type=file]'), 'change', (e) => {
     upload(e.target.files[0])
     e.target.value = ''
@@ -385,33 +498,6 @@ export function mountWorlds(host, route, savedView, runner) {
     enter()
     upload(e.dataTransfer.files[0])
   })
-  on(canvas, 'pointerdown', (e) => {
-    rotate(false)
-    canvas.setPointerCapture(e.pointerId)
-    drag = { x: e.clientX, y: e.clientY, ...pose }
-  })
-  on(canvas, 'lostpointercapture', () => {
-    if (drag) changed()
-    drag = null
-  })
-  on(canvas, 'pointermove', (e) => {
-    if (!drag || !canvas.hasPointerCapture(e.pointerId)) return
-    pose.yaw = drag.yaw + ((drag.x - e.clientX) * pose.fov) / canvas.clientHeight
-    pose.pitch = drag.pitch + ((e.clientY - drag.y) * pose.fov) / canvas.clientHeight
-    draw()
-  })
-  on(
-    canvas,
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      rotate(false)
-      pose.fov += Math.sign(e.deltaY) * 4
-      draw()
-      changed()
-    },
-    { passive: false },
-  )
   on(canvas, 'keydown', (e) => {
     const movement = { ArrowRight: [5, 0], ArrowLeft: [-5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key]
     if (!movement) return
@@ -422,10 +508,7 @@ export function mountWorlds(host, route, savedView, runner) {
     draw()
     changed()
   })
-  on(spin, 'click', () => {
-    rotate(!orbit)
-    if (!orbit) changed()
-  })
+  on(spin, 'click', () => rotate(!orbit))
   on(zoom, 'change', changed)
   on(zoom, 'input', () => {
     rotate(false)
@@ -433,8 +516,8 @@ export function mountWorlds(host, route, savedView, runner) {
     draw()
   })
   on(find('[data-reset]'), 'click', () => {
-    pose = initial()
     rotate(false)
+    pose = initial()
     draw()
     changed()
   })
@@ -456,23 +539,23 @@ export function mountWorlds(host, route, savedView, runner) {
       draw()
       changed()
       const snapshot = edits.snapshot()
-      const name =
-        sources.selectedOptions[0].textContent +
-        ' · ' +
-        Math.round(pose.yaw) +
-        '° · ' +
-        Math.round(pose.pitch) +
-        '°'
+      const name = [
+        sources.selectedOptions[0]?.textContent || 'Panorama',
+        Math.round(pose.yaw) + '°',
+        Math.round(pose.pitch) + '°',
+        Math.round(pose.fov) + '° field of view',
+      ].join(' · ')
       const id = await saveAsset(canvas.toDataURL('image/png'), name, 'World views', {
         world: {
           version: 1, source, pose: { ...pose }, history: snapshot,
-          prompt: find('.wo-create textarea').value, reference: find('[data-reference]').checked,
+          aspect: canvas.width / canvas.height, creatorOpen: creator.open,
+          prompt: promptField.value, reference: referenceField.checked,
         },
       })
       if (!alive || version !== turn) return
       await refresh()
       if (!alive || version !== turn) return
-      if (snapshot.value === edits.snapshot().value) views.value = id
+      if (!orbit && snapshot.value === edits.snapshot().value) views.value = id
       say('View saved in Assets → World views')
     } catch {
       say('Could not save this view. Download the picture and check browser storage.')
@@ -484,24 +567,36 @@ export function mountWorlds(host, route, savedView, runner) {
     if (!source || changing) return
     rotate(false)
     draw()
-    const a = document.createElement('a')
-    a.download = 'world-view.png'
-    a.href = canvas.toDataURL('image/png')
-    a.click()
+    canvas.toBlob((blob) => {
+      if (!alive) return
+      if (blob) download(blob, 'world-view.png')
+      else say('The picture could not be exported. Try a smaller window.')
+    }, 'image/png')
   })
-  const generate = find('[data-create]')
-  const stop = find('[data-stop]')
-  const note = find('.wo-create [aria-live]')
+  function setup(event) {
+    if (!runner?.open) return
+    event.preventDefault()
+    runner.open(true)
+    const providers = document.getElementById('chooseProvider')
+    if (providers) providers.open = true
+  }
+  on(find('[data-setup]'), 'click', setup)
   on(stop, 'click', () => {
     if (job) {
-      note.textContent = 'Stopping. Check Queue before trying again.'
+      note.textContent = 'Stopped waiting. Check Queue before trying again.'
+      stop.disabled = true
       job.abort()
     }
   })
-  on(generate, 'click', async () => {
-    if (job) return
-    const prompt = find('.wo-create textarea').value.trim()
-    const reference = find('[data-reference]').checked
+  on(generate, 'click', async (event) => {
+    if (job || changing) return
+    if (!runner?.status?.providers?.includes('fal')) {
+      note.textContent = 'Connect your fal key, then choose Generate again.'
+      setup(event)
+      return
+    }
+    const prompt = promptField.value.trim()
+    const reference = referenceField.checked
     if (!prompt) {
       note.textContent = 'Describe your panorama first.'
       return
@@ -510,27 +605,46 @@ export function mountWorlds(host, route, savedView, runner) {
       note.textContent = 'Choose a panorama up to 10 MiB or omit the reference.'
       return
     }
+    const version = turn
+    const startPose = edits?.snapshot().value
     job = new AbortController()
     const { signal } = job
-    generate.disabled = true
-    stop.hidden = false
-    const message = (label) => { if (alive) note.textContent = label }
+    generate.disabled = promptField.disabled = referenceField.disabled = true
+    stop.hidden = stop.disabled = false
+    const message = (label) => {
+      if (alive && job?.signal === signal) note.textContent = label
+    }
+    message('')
     try {
       const data = await mediaRequest(runner, {
         endpoint: 'speridlabs/iris360-dev/fast', signal, status: message,
         input: { prompt, output_format: 'jpeg', ...(reference ? { image_urls: [dataURL] } : {}) },
       })
-      if (!data || signal.aborted) return
+      if (signal.aborted) return
+      if (!data) return message('No request sent.')
       const image = data.images?.[0]
       if (!image?.url) throw Error('No image was returned. Check Queue for details.')
       const blob = await readResult(image.url, signal)
-      await upload(new File([blob], 'Iris360 panorama.jpg', { type: blob.type.startsWith('image/') ? blob.type : 'image/jpeg' }), signal)
-      if (!signal.aborted) message('Saved in Assets → Panoramas.')
+      signal.throwIfAborted()
+      message('Saving the panorama on this device…')
+      const type = blob.type.startsWith('image/') ? blob.type.split(';')[0] : 'image/jpeg'
+      const panorama = await readImage(new File([blob], 'panorama', { type }))
+      signal.throwIfAborted()
+      stop.hidden = true
+      const name = 'Iris360 · ' + prompt.slice(0, 54)
+      const id = await saveAsset(panorama, name, 'Panoramas')
+      await refresh()
+      if (signal.aborted) return
+      // A paid result must be kept even if another image was opened while waiting.
+      if (version === turn && !orbit && startPose === edits?.snapshot().value) await load(id)
+      message('Saved in Assets → Panoramas. Choose “' + name + '” under My images to reopen it.')
     } catch (error) {
-      if (!signal.aborted) message(error.message)
+      if (!signal.aborted) message(error.message + (stop.hidden ? ' Retrieve the picture from Queue.' : ''))
     } finally {
       job = null
-      generate.disabled = false
+      promptField.disabled = false
+      generate.disabled = changing
+      referenceField.disabled = changing || !source
       stop.hidden = true
     }
   })

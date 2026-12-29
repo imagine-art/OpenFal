@@ -1,17 +1,22 @@
 import { fileData } from '../console/file-data.js'
 import { editHistory, projectPicker } from '../media/projects.js'
-import { landscape } from '../landscape.js'
+import { drawLandscape, landscape } from '../landscape.js'
 
 // A photo belongs only to the local editor. Keep it out of provider inputs,
 // request previews, and links to this playground.
+async function openPhoto(data, photo = new Image()) {
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(data))
+    throw Error('Add a JPEG, PNG or WebP from your device.')
+  if (photo.getAttribute('src') !== data) photo.src = data
+  await photo.decode().catch(() => { throw Error('This picture could not open. Choose a different photo.') })
+  if (photo.naturalWidth * photo.naturalHeight > 24000000)
+    throw Error('Choose an image smaller than 24 megapixels.')
+  return photo
+}
+
 export async function renderPostcard(body) {
   if (!body.photo) return landscape(body)
-  if (!/^data:image\/(jpeg|png|webp);base64,/.test(body.photo))
-    throw Error('Add a JPEG, PNG or WebP from your device.')
-  const photo = new Image()
-  photo.src = body.photo
-  await photo.decode().catch(() => { throw Error('This picture could not open. Choose a different photo.') })
-  return landscape({ ...body, layer: photo })
+  return landscape({ ...body, layer: await openPhoto(body.photo) })
 }
 
 export function postcardEditor({ examples, params, update, showResult, error, isBusy }) {
@@ -23,9 +28,13 @@ export function postcardEditor({ examples, params, update, showResult, error, is
   const overlay = $('#postcard-photo')
   const opacity = $('#postcard-opacity')
   const scene = $('#postcard-scene')
+  const sceneBar = $('.postcard-bar')
+  const projects = $('#postcard-projects')
+  const thumb = $('#postcard-thumb')
   const active = () => $('#playground').dataset.engine === 'browser'
   let photo = null, history, events, ticket = 0, pending, timer, guided = false
   let suspended = false, interrupted = false
+  let sceneKey, drawing, updating = false
   const note = (text) => { message.textContent = text }
   const state = () => ({
     prompt: $('#prompt').value, seed: $('#seed').value, ratio: form.elements.ratio.value,
@@ -34,40 +43,51 @@ export function postcardEditor({ examples, params, update, showResult, error, is
   const step = (made = false) => {
     $('#postcard-guide').textContent = made
       ? 'Your postcard is ready. Choose Download to keep it or Edit image to crop it.'
-      : 'Pick a scene, then choose Make postcard. You can also add your own photo.'
+      : 'Pick a scene, add an optional photo and choose Make postcard. It stays in this browser.'
   }
   function sync() {
     scene.value = String(examples.indexOf($('#prompt').value))
     $('#postcard-layer').hidden = !photo
-    if (photo) $('#postcard-thumb').src = photo.data
-    else $('#postcard-thumb').removeAttribute('src')
+    if (!photo) thumb.removeAttribute('src')
+    else if (thumb.getAttribute('src') !== photo.data) thumb.src = photo.data
     $('#postcard-percent').textContent = opacity.value + '%'
   }
   function refresh() {
     if (!active()) return
-    const version = ++ticket
-    clearTimeout(timer)
+    cancelPreview()
+    const version = ticket
     sync()
     step()
     $('#error').hidden = true
     update()
     $('#download').hidden = $('#pg-edit').hidden = true
-    $('#status').textContent = 'Updating preview…'
     if (!form.checkValidity() || !$('#prompt').value.trim()) {
-      $('#status').textContent = 'Enter a description and a whole number for the seed.'
+      showResult(null)
+      $('#status').textContent = 'Enter a description and a whole variation number from 0 to 2147483647.'
       return
     }
+    updating = true
+    $('#status').textContent = 'Updating preview…'
     timer = setTimeout(async () => {
-      const body = params()
       try {
-        const image = await renderPostcard(body)
-        if (version === ticket && active())
-          showResult({ image, info: 'Preview · ' + body.width + ' × ' + body.height })
+        const body = params()
+        if (body.photo) await openPhoto(body.photo, thumb)
+        if (version !== ticket || !active()) return
+        const key = JSON.stringify([body.width, body.height, body.seed, body.prompt])
+        if (!drawing || sceneKey !== key) {
+          drawing = drawLandscape(body)
+          sceneKey = key
+        }
+        const image = landscape({ ...body, layer: body.photo ? thumb : null }, undefined, drawing)
+        showResult({ image, info: 'Preview · ' + body.width + ' × ' + body.height })
       } catch (e) {
         if (version === ticket && active()) {
+          showResult(null)
           $('#status').textContent = 'Preview unavailable'
           error(e.message)
         }
+      } finally {
+        if (version === ticket) updating = false
       }
     }, 180)
   }
@@ -94,6 +114,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
   function cancelPreview() {
     clearTimeout(timer)
     ++ticket
+    updating = false
   }
   function controls(busy) {
     $('#pg-fields').inert = $('#reset').disabled = busy || isBusy()
@@ -116,14 +137,19 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     }
   }
   const clearName = projectPicker({
-    root: $('#postcard-projects'), tool: 'postcard', status: note, action,
+    root: projects, tool: 'postcard', status: note, action,
     snapshot() {
       if (!form.reportValidity() || !$('#prompt').value.trim())
-        throw Error('Enter a description and a whole number for the seed, then save again.')
+        throw Error('Enter a description and a whole variation number from 0 to 2147483647, then save again.')
       history.commit(state())
-      return history.snapshot()
+      return { ...history.snapshot(), view: $('#request').hidden ? 'preview' : 'request' }
     },
-    restore: (data) => initialize(data),
+    async restore(data, signal) {
+      if (data.value.photo) await openPhoto(data.value.photo.data)
+      if (signal.aborted) return
+      initialize(data)
+      $(data.view === 'request' ? '#api' : '#preview').click()
+    },
   })
   panel.querySelector('input[type=text]').addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing) return
@@ -138,6 +164,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     action(async (signal) => {
       note('Opening photo…')
       const data = await fileData(file)
+      if (!signal.aborted) await openPhoto(data)
       if (signal.aborted) return
       photo = { data }
       note('Your photo stays on this device.')
@@ -165,8 +192,15 @@ export function postcardEditor({ examples, params, update, showResult, error, is
       controls(false)
       note('Reopen the project to check the last save.')
     }
+    interrupted ||= updating
     cancelPreview()
-    interrupted = $('#status').textContent === 'Updating preview…'
+    drawing = null
+  }
+  function setLayer(body) {
+    if (!body.photo) photo = null
+    else if (photo?.data !== body.photo) photo = { data: body.photo }
+    opacity.value = body.opacity ?? 40
+    overlay.value = ''
   }
   initialize()
   return {
@@ -174,15 +208,25 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     get guided() { return guided },
     get pending() { return !!pending },
     get layer() { return photo ? { photo: photo.data, opacity: Number(opacity.value) } : {} },
+    restoreLayer(body) {
+      setLayer(body)
+      changed()
+    },
     select(first) {
       if (!active()) {
         leave()
         suspended = true
-      } else if (suspended) {
-        suspended = false
-        apply(history.snapshot().value)
-      } else if (interrupted) {
-        refresh()
+        sceneBar.remove()
+        projects.remove()
+      } else {
+        if (!sceneBar.parentNode) toolbar.append(sceneBar)
+        if (!projects.parentNode) message.before(projects)
+        if (suspended) {
+          suspended = false
+          apply(history.snapshot().value)
+        } else if (interrupted) {
+          refresh()
+        }
       }
       interrupted = false
       guided = first && active()
@@ -197,8 +241,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     reopen(body) {
       note('')
       interrupted = false
-      photo = body.photo ? { data: body.photo } : null
-      opacity.value = body.opacity ?? 40
+      setLayer(body)
       cancelPreview()
       clearName()
       initialize()

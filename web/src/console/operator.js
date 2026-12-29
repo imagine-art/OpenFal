@@ -3,7 +3,7 @@ import { releaseTools } from './release-tools.js'
 import { livePanel } from './live.js'
 import { html } from 'lit-html'
 import { when, saveAsset } from './store'
-import { tile } from './activity'
+import { estimator, tile } from './activity.js'
 import { workerPicker, workersPanel, recoveryPanel } from './replicas.js'
 import { generateUrl } from '../runner.js'
 import { charts } from './charts.js'
@@ -54,37 +54,7 @@ export async function operator(ctx) {
       html`${bar}
         <div class="oc-panel">
           <h2>Hosted request estimate</h2>
-          <p>
-            Fetch a price using your fal key. This sends the input to fal for estimation without submitting a
-            generation.
-          </p>
-          <form
-            class="oc-form"
-            @submit=${handle(async (e) => {
-              if (!runner.status?.providers?.includes('fal')) return runner.open(true)
-              const endpoint = e.target.endpoint.value.trim()
-              let input
-              try {
-                input = JSON.parse(e.target.payload.value)
-              } catch {
-                throw Error('Check the input. Use double quotes around field names and text.')
-              }
-              const output = e.target.querySelector('pre')
-              output.textContent = 'Getting estimate…'
-              try {
-                const result = await runner.estimate({ endpoint, input })
-                output.textContent = JSON.stringify(result, null, 2)
-              } catch (err) {
-                output.textContent = err.message
-              }
-            })}
-          >
-            <label>Endpoint<input name="endpoint" value="fal-ai/flux/schnell" required /></label
-            ><label
-              >JSON input<textarea rows="4" name="payload">{"prompt":"A lake at sunset"}</textarea></label
-            ><button class="oc-main">${status?.providers?.includes('fal') ? 'Get estimate' : 'Connect a runner with your fal key'}</button>
-            <pre></pre>
-          </form>
+          ${estimator(ctx)}
           <a href="#spending">Manage spending controls →</a>
         </div>
         <div class="oc-panel">
@@ -113,7 +83,7 @@ export async function operator(ctx) {
     )
   const samples = releaseTools(ctx)
   const chart = view === 'serverless' && charts(ctx, true)
-  let data, selected = ctx.id, result, rolling = false, revision = 0
+  let data, selected = ctx.id, result, rolling = false, revision = 0, timer, updated, refreshError
   let engine = 'landscape', query = '', state = '', submitting = false
   const chosen = new Set()
   const call = (action, body) => runner.control({ action, ...body })
@@ -123,14 +93,41 @@ export async function operator(ctx) {
     show()
   }
   async function refresh() {
+    if (signal.aborted) return
+    clearTimeout(timer)
     const request = ++revision, target = selected
+    try {
+      await fetchSnapshot(request, target)
+    } catch (error) {
+      if (signal.aborted || request !== revision) return
+      refreshError = 'Could not refresh. Check the runner connection. ' + error.message
+      if (data) show()
+      else paint(html`${bar}${retry()}`)
+    } finally {
+      if (!signal.aborted && request === revision && data && !refreshError &&
+          ((view !== 'local' && (data.workers?.length || rolling)) ||
+           data.jobs.some(j => ['running', 'queued'].includes(j.status)) ||
+           ['running', 'queued'].includes(result?.status))) {
+        timer = setTimeout(refresh, 1800)
+      }
+    }
+  }
+  const retry = () => html`<div class="oc-actions" role="alert">
+    ${refreshError} ${updated ? 'Showing data from ' + when(updated) + '.' : ''}
+    <button @click=${handle(refresh)}>Retry refresh</button>
+  </div>`
+  async function fetchSnapshot(request, target) {
     const next = await call('summary')
     if (signal.aborted || request !== revision) return
+    if (![next?.apps, next?.releases, next?.jobs].every(Array.isArray))
+      throw Error('The runner sent an incomplete summary.')
     data = next
+    updated = Date.now()
+    refreshError = undefined
     if (target && target === selected) {
       try {
         const response = await call('result', { id: target })
-        if (request !== revision || target !== selected) return
+        if (signal.aborted || request !== revision || target !== selected) return
         result = response
       } catch (error) {
         if (signal.aborted || request !== revision || target !== selected) return
@@ -160,8 +157,12 @@ export async function operator(ctx) {
   }
   const home = () =>
     html`<div class="oc-stats">
-      ${tile('Endpoints', data.apps.length)}${tile('Waiting', data.jobs.filter((x) => x.status === 'queued').length)}${tile('Running', data.jobs.filter((x) => x.status === 'running').length, '1 local · ' + (data.workers?.length || 0) + ' peers')}${tile('Completed', data.jobs.filter((x) => x.status === 'completed').length, 'Last 200 requests')}
-    </div>`
+      ${tile('Endpoints', data.apps.length)}
+      ${tile('Waiting', data.jobs.filter(x => x.status === 'queued').length)}
+      ${tile('Running', data.jobs.filter(x => x.status === 'running').length,
+        data.localWorker ? 'This computer · ' + data.localWorker.state + ' · ' + (data.workers?.length || 0) + ' peers' : 'Worker details unavailable')}
+      ${tile('Completed', data.jobs.filter(x => x.status === 'completed').length)}
+    </div><p>Job counts cover ${data.jobs.length} recent requests. Checked ${when(updated)}.</p>`
   async function rollout(operation, payload, targets) {
     if (rolling) return
     if (targets?.length && !confirm('Send settings to ' + targets.join(', ') +
@@ -271,6 +272,8 @@ export async function operator(ctx) {
             </form>
             <details>
               <summary>Revisions and API</summary>
+              <p>Each example submits one job. Set STUDIO_TOKEN privately to the pairing token on this computer.</p>
+              ${a.paused ? html`<p>Resume this endpoint before submitting jobs to any revision.</p>` : ''}
               ${data.releases
                 .filter((r) => r.name === a.name)
                 .map(
@@ -296,15 +299,15 @@ export async function operator(ctx) {
                         </details>` : ''}
                     </div>`,
                 )}
-              <p>The examples below use the active revision. Set STUDIO_TOKEN to the pairing token on this computer and keep it private.</p>
+              <p>The examples below use the active revision. The control request returns a job ID you can open in <a href="#local">Local queue</a>.</p>
               ${snippet('curl ' + runnerURL.origin + '/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: a.name, input: { prompt: 'A pine forest' } }) + String.fromCharCode(39))}
               <h4>Local queue API</h4>
               <p>
-                Use the owner token on this computer. The submission returns authenticated status, cancel and
-                result URLs.
+                The submission returns status, cancel and result URLs. Send the same Authorization header
+                when checking status or fetching a result with GET. Use PUT to cancel a waiting job.
               </p>
               ${snippet('curl ' + runnerURL.origin + '/local/' + a.name + ' -H "Authorization: Key $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ prompt: 'A pine forest' }) + String.fromCharCode(39))}
-              <p>Node.js from the repository root</p>
+              <p>For Node.js, save this as <code>example.mjs</code> in the OpenFal folder and run <code>node example.mjs</code>.</p>
               ${snippet('import { localClient } from "./runtime/local-client.mjs"\nconst client = localClient(process.env.STUDIO_TOKEN, ' + (runnerURL.port || 80) + ')\nconst { data } = await client.subscribe("local/' + a.name + '", { input: { prompt: "A pine forest" } })\nconsole.log(data.images[0].url)')}
               <pre>${JSON.stringify(data.inputSchema, null, 2)}</pre>
             </details>
@@ -379,7 +382,7 @@ ${result.error || ''}</pre>
                         class="oc-main"
                         @click=${handle(async () => {
                           const id = await saveAsset(result.image, result.body.prompt, 'Local queue', {
-                            request: result.id,
+                            request: result.id, origin: 'local',
                           })
                           if (!signal.aborted) location.hash = 'assets/' + id
                         })}
@@ -412,7 +415,7 @@ ${result.error || ''}</pre>
             </section>`
           : ''
       }`
-    paint(html`${bar}${view === 'serverless' ? '' : home()}${view === 'deployments' ? deployments()
+    paint(html`${bar}${refreshError ? retry() : ''}${view === 'serverless' ? '' : home()}${view === 'deployments' ? deployments()
       : view === 'local' ? html`<a href="#mcp">Connect JavaScript, Python, CLI or MCP →</a>${live(data.apps)}${queue}`
       : html`<section class="oc-panel oc-service">
           <h2>Inference service</h2>
@@ -428,13 +431,6 @@ ${result.error || ''}</pre>
         ${workersPanel(data, action)}
         ${queue}`}`)
   }
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
   await refresh()
-  if (!signal.aborted) {
-    const timer = setInterval(() => {
-      if ((view !== 'local' && (data.workers?.length || rolling)) || data.jobs.some((j) => ['running', 'queued'].includes(j.status))
-          || ['running','queued'].includes(result?.status))
-        refresh().catch((e) => note(e.message))
-    }, 1800)
-    signal.addEventListener('abort', () => clearInterval(timer), { once: true })
-  }
 }

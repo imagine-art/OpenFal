@@ -66,7 +66,7 @@ export async function execute(
             else requests.delete(node.id)
             await checkpoint(node.id)
           },
-          progress: (msg) => report(node, msg),
+          progress: (msg) => report(node, msg, 'Running'),
         })
         if (
           kinds[node.type].out === 'text' &&

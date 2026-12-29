@@ -2,6 +2,7 @@ import { exampleInput, localQueueExample } from './request-examples.js'
 import { validateInput } from './schema.js'
 import { validPrice } from '../sandbox/engine.js'
 import { generateUrl } from '../runner.js'
+import { openProviderSetup } from './fal.js'
 import { rate } from './rate.js'
 import { html, render, nothing } from 'lit-html'
 import { download, exportJSON } from '../console/store.js'
@@ -64,7 +65,7 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply, 
     draw()
   }
   const quoteDraft = async () => {
-    if (!runner?.status?.providers?.includes('fal')) return runner?.open(true)
+    if (!runner?.status?.providers?.includes('fal')) return openProviderSetup(runner)
     try {
       const input = validateInput(model.input, draft)
       if (!confirm('Send the Playground draft and attachments to fal for a quote? This does not start a job.')) return

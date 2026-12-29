@@ -56,7 +56,18 @@ const palettes = {
     '#10213a',
   ],
 }
-export function landscape({ prompt, seed, width, height, layer, opacity }, createSurface = () => document.createElement('canvas')) {
+const browserCanvas = () => document.createElement('canvas')
+
+function encodePostcard(canvas) {
+  const image = canvas.toDataURL('image/png')
+  if (!image.startsWith('data:image/png;base64,'))
+    throw Error('Could not save this picture. Close other tabs and try again.')
+  return image
+}
+
+// A photo slider can reuse the unmodified drawing. The full export and the
+// preview still go through the same compositing and PNG encoder below.
+export function drawLandscape({ prompt, seed, width, height }, createSurface = browserCanvas) {
   const rand = randomFor(prompt + seed)
   const noise = createNoise2D(rand)
   const mood = Object.keys(palettes).find((name) => prompt.toLowerCase().includes(name)) || 'sunset'
@@ -148,13 +159,29 @@ export function landscape({ prompt, seed, width, height, layer, opacity }, creat
     for (let j = 0; j < 3; j++) print.data[i + j] += grain
   }
   ctx.putImageData(print, 0, 0)
-  if (layer) {
-    const scale = Math.max(width / layer.width, height / layer.height)
-    const w = layer.width * scale
-    const h = layer.height * scale
-    ctx.resetTransform()
-    ctx.globalAlpha = opacity / 100
-    ctx.drawImage(layer, (width - w) / 2, (height - h) / 2, w, h)
-  }
-  return canvas.toDataURL('image/png')
+  ctx.resetTransform()
+  return canvas
+}
+
+export function landscape(body, createSurface = browserCanvas, drawing) {
+  const { width, height, layer, opacity = 40 } = body
+  const base = drawing && drawing.width === width && drawing.height === height ? drawing : drawLandscape(body, createSurface)
+  if (!layer || opacity === 0) return encodePostcard(base)
+  const photoWidth = layer.naturalWidth || layer.width
+  const photoHeight = layer.naturalHeight || layer.height
+  if (!photoWidth || !photoHeight)
+    throw Error('Could not open this photo. Choose another image or remove it and try again.')
+  if (!Number.isFinite(opacity) || opacity < 0 || opacity > 100)
+    throw Error('Set the photo strength from 0 to 100 percent.')
+  const canvas = createSurface(width, height)
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(base, 0, 0)
+  const scale = Math.max(width / photoWidth, height / photoHeight)
+  const w = photoWidth * scale
+  const h = photoHeight * scale
+  ctx.globalAlpha = opacity / 100
+  ctx.drawImage(layer, (width - w) / 2, (height - h) / 2, w, h)
+  return encodePostcard(canvas)
 }

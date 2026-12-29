@@ -100,7 +100,7 @@ export async function assistantSetup(ctx, bar, snippet) {
       Restart the client after changing its environment.</p>
     <p>For narrower access, use the SDK setup above. OPENFAL_SDK_TOKEN takes precedence over STUDIO_TOKEN.</p>
     <p>${runner.status ? 'This browser is connected to a runner.' : 'This browser has no runner connection.'}
-      Check the separate client connection with search_models.</p>`
+      Use search_models to check the offline catalog. With a pairing token, use endpoints to check the runner connection.</p>`
   paint(header)
   try {
     await sdkPanel(ctx, header, snippet, legacy)

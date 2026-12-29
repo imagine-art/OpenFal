@@ -9,7 +9,7 @@ export const guides = {
         'after-hours',
         'Resolution',
         'Compare an enlarged night scene',
-        'Move the divider across the buildings. The browser model enlarged this 180 × 192 image to 540 × 576, reconstructing the brightness of the fine lines.',
+        'Move the divider across the buildings. The browser model enlarged this 180 × 192 picture to 540 × 576. Compare the fine lines along the roof.',
       ],
       [
         'studio-arc',
@@ -32,34 +32,19 @@ export const guides = {
     ],
     steps: ['Start with a small photo', 'Choose the enlargement', 'Check the fine lines'],
     action:
-      'Pick Browser AI for a threefold enlargement, use a conventional resize or send a twofold job to Real-ESRGAN on a paired computer.',
+      'Choose Browser resize for a larger copy or Browser AI for 3× detail enhancement. Real-ESRGAN doubles the size on your connected computer.',
     tips: [
       ['Use the original', 'Choose a camera file over a screenshot of a compressed preview.'],
       ['Check at full size', 'Compare a patch of texture at 100% before printing.'],
       ['Watch for halos', 'Use browser resize if an already sharp edge develops a light rim.'],
-      ['Leave room for alpha', 'Use PNG to retain the transparent parts of a logo.'],
+      ['Keep clear edges', 'Use PNG to retain the transparent parts of a logo.'],
     ],
-    faq: [
-      [
-        'How do I enlarge a picture without a GPU?',
-        'Choose Browser AI and press Apply. It runs on this device, even without dedicated graphics.',
-      ],
-      [
-        'Does every scale run a model?',
-        'Browser resize resamples existing colors. Browser AI and local Real-ESRGAN use learned upscaling.',
-      ],
-      [
-        'Can I make the result four times larger?',
-        'Choose 4× browser resize. The AI option built into this page enlarges each dimension by three.',
-      ],
-      [
-        'Which size fits the browser model?',
-        'Use up to 2.2 megapixels and 2,730 pixels on either side for 3×. Reduce a larger file in Image Resizer first.',
-      ],
-      [
-        'Will it reconstruct missing words?',
-        'It can improve edges but cannot verify missing text. Compare lettering carefully.',
-      ],
+    adjustments: [
+      ['Double the size', 'A 600 × 400 photo becomes 1200 × 800. Browser resize keeps the existing colors and works without a model.', 'Set 2× resize', { factor: '2' }],
+      ['Compare fine lines', 'Use a threefold resize as a starting point. Download it before trying the browser model at the same size.', 'Set 3× resize', { factor: '3' }],
+      ['Enlarge a small logo', 'Four times the width and height makes sixteen times as many pixels. Keep the output within 20 megapixels and 8192 pixels per side.', 'Set 4× resize', { factor: '4' }],
+      ['Enhance texture', 'The browser model enlarges each side threefold. Choose a source up to 2.2 megapixels and 2730 pixels per side. Check text carefully after applying.', 'Select browser AI', { factor: 'AI 3×' }],
+      ['Use a connected computer', 'Real-ESRGAN doubles each side. Setup may need a 67 MB download. Applying sends your photo to that computer. Use up to 8 MB, 2.5 megapixels and 4096 pixels per side.', 'Select local 2×', { factor: 'GPU 2×' }],
     ],
   },
   'background-remover': {
@@ -102,27 +87,12 @@ export const guides = {
       ['Keep fine strands', 'Move Edge trim left if soft hair starts disappearing.'],
       ['Use a simple frame', 'Crop out competing people before making a profile picture.'],
     ],
-    faq: [
-      [
-        'Can I remove a background around a product?',
-        'Yes. The automatic subject finder handles objects and people. A single distinct foreground works best.',
-      ],
-      [
-        'Which model works for portraits?',
-        'Try the automatic option first. Portrait uses MediaPipe to separate people specifically.',
-      ],
-      [
-        'Why is there a checkerboard?',
-        'It marks transparent pixels. The squares disappear when you place the PNG over another image.',
-      ],
-      [
-        'How do I keep fine details?',
-        'Reduce the trim and reapply. Glass and very fine hair may still need manual cleanup.',
-      ],
-      [
-        'Can this find several objects?',
-        'The model predicts prominent foreground shapes. Crop or separate the objects first for more control.',
-      ],
+    adjustments: [
+      ['Isolate an object', 'Start with a single clear subject. The browser downloads a 4.6 MB model on first use. Apply to see the cutout against a checkerboard.', 'Select people and objects', { subject: 'auto', trim: '0' }],
+      ['Cut out a portrait', 'The portrait model downloads from Google and runs in this browser. It selects people automatically. Edge trim is available in People & objects.', 'Select portrait mode', { subject: 'portrait' }],
+      ['Keep soft edges', 'Try a little less trim around hair or soft fabric. This selects People & objects and keeps more of the partly transparent edge.', 'Set trim to −12', { subject: 'auto', trim: '-12' }],
+      ['Reduce a pale rim', 'Try a tighter edge if the old background shows around the subject. This selects People & objects. Apply and compare fine strands before exporting.', 'Set trim to 12', { subject: 'auto', trim: '12' }],
+      ['Practice on a product', 'Open the bottle example. Choose People & objects and apply the cutout to check the outline against the checkerboard.', 'Load bottle example', 'bottle'],
     ],
   },
   'image-extender': {
@@ -164,39 +134,15 @@ export const guides = {
       ['Describe the background', 'Mention the lighting and the surface around the subject.'],
       ['Protect the center', 'Compare the middle of the new version to your original.'],
     ],
-    faq: [
-      [
-        'How can I fit a portrait into a wide header?',
-        'Choose a horizontal preset and adjust the horizontal position. Apply a blur, solid color, transparency or local AI.',
-      ],
-      [
-        'Does extending the frame crop my photo?',
-        'The whole original fits inside the new frame. Its size can change to fit your dimensions.',
-      ],
-      [
-        'Will this make new scenery?',
-        'Choose Generate on my computer. Local Z-Image Turbo paints the margins using your description and a reduced reference.',
-      ],
-      [
-        'What can I use without a model?',
-        'Blur spreads the colors around your photo. Color creates a plain margin. Transparent leaves it blank.',
-      ],
-      [
-        'Why did nothing change?',
-        'Select a frame with different proportions from the original. A larger version at the same ratio has no margins.',
-      ],
-      [
-        'How wide can a generated frame be?',
-        'Use between 1:2 and 2:1 for a local model. The browser fills accept wider shapes.',
-      ],
-      [
-        'Does the local model replace the center?',
-        'The editor applies generated pixels only in the new margins and keeps the fitted source photo on top.',
-      ],
-      [
-        'Can I choose an exact color?',
-        'Select Color in the Fill menu and open the swatch. The chosen value fills the extra space.',
-      ],
+    adjustments: [
+      ['Fit a wide header', 'A 1500 × 500 frame gives a portrait room on both sides. Start with blurred margins, then adjust the horizontal position.', 'Set wide header', { preset: '1500×500', fill: 'Blur' }],
+      ['Frame a vertical story', 'Fit the whole photo into 1080 × 1920. Move the picture toward the bottom to leave space above it.', 'Set story size', { preset: '1080×1920' }],
+      ['Make a square', 'Keep the full photo inside a 1080 × 1080 square. A square source already fills the frame.', 'Set square frame', { preset: '1080×1080' }],
+      ['Center the picture', 'A position slider works along an axis with empty space. Set both to the middle to balance the margins.', 'Center in frame', { x: '50', y: '50' }],
+      ['Soften the margins', 'A blurred copy of the photo fills the extra space. Apply to compare the colors along each edge.', 'Choose blur', { fill: 'Blur' }],
+      ['Choose a solid color', 'Open the Background swatch to choose the margin color. A frame with different proportions from the source makes the margins visible.', 'Show color controls', { fill: 'Color' }],
+      ['Keep blank space clear', 'Transparent fill and PNG preserve clear margins. A checkerboard marks the transparent areas in the preview.', 'Set transparent PNG', { fill: 'Transparent', format: 'png' }],
+      ['Generate new scenery', 'Use a frame between 1:2 and 2:1. Describe the surroundings and light. Applying sends a smaller picture and the description to the local model on your computer.', 'Select local generation', { fill: 'Generate' }],
     ],
   },
   'resize-image': {
@@ -238,35 +184,14 @@ export const guides = {
       ['Avoid repeated edits', 'Resize directly from the highest quality original.'],
       ['Inspect the file', 'Open the downloaded file at its actual pixel size.'],
     ],
-    faq: [
-      [
-        'Does changing shape stretch the picture?',
-        'The image keeps its proportions and fills the frame. Overflow is cropped.',
-      ],
-      [
-        'How do I keep the full photo?',
-        'Use Image Extender to add space around the source or enter dimensions in the original aspect ratio.',
-      ],
-      [
-        'Can I specify an exact size?',
-        'Enter width and height in pixels, from 16 to 8,192 per side with at most 20 megapixels in total.',
-      ],
-      [
-        'Can I change the center of the crop?',
-        'Move Horizontal position or Vertical position, then apply. A slider only changes a side that has extra image area.',
-      ],
-      [
-        'Will this add missing detail?',
-        'Browser resizing uses image interpolation. Try Image Upscaler to estimate additional detail.',
-      ],
-      [
-        'How can I resize by a percentage?',
-        'Multiply both dimensions by the percentage divided by 100. Enter the rounded sizes in the custom fields.',
-      ],
-      [
-        'Can I use a transparent logo?',
-        'Upload a PNG with transparency and choose PNG for the result to keep the alpha channel.',
-      ],
+    adjustments: [
+      ['Crop a square', 'Set a 1080 × 1080 crop. Drag the crop over the subject or move the position sliders.', 'Set square crop', { preset: '1080×1080' }],
+      ['Frame a portrait', 'A 1080 × 1350 crop gives a vertical 4:5 picture. Leave a little room above the head.', 'Set portrait crop', { preset: '1080×1350' }],
+      ['Make a video thumbnail', 'Use 1280 × 720 and check the top and bottom of the frame. The part outside the crop will be removed.', 'Set thumbnail size', { preset: '1280×720' }],
+      ['Set an exact size', 'Enter 16 to 8192 pixels per side and keep the total within 20 megapixels. Match the original proportions to keep the full photo at 100% zoom.', 'Use custom size', { preset: 'Custom', zoom: '100' }],
+      ['Zoom into the subject', 'A smaller crop fills the same output size. Drag the crop to position the subject, then apply.', 'Set zoom to 150%', { zoom: '150' }],
+      ['Make a smaller JPEG', 'Start with quality 85. Apply and check the file size below the settings. JPEG turns transparent areas white.', 'Set JPEG quality to 85', { format: 'jpeg', quality: '85' }],
+      ['Keep transparent edges', 'Choose PNG for cutouts or logos. The quality slider is available for JPEG and WebP.', 'Select PNG', { format: 'png' }],
     ],
   },
 }

@@ -37,17 +37,23 @@ export function workersPanel(data, action) {
       <p>Check health, then select ready peers in Deployments. Each selected computer must have
         the chosen engine and checkpoint. The prompt and settings go to the worker that runs the task.</p>
     </details>
-    <div class="oc-actions"><a href="#runners">Runner logs →</a><a href="#usage">Usage and fleet analytics →</a></div>
+    <div class="oc-actions"><a href="#runners">Runner logs →</a><a href="#usage/fleet">Usage and fleet analytics →</a></div>
   </section>`
 }
 
 export function workerPicker(workers, selected, redraw) {
-  if (!workers?.length) return html`<a href="#serverless">Connect more workers →</a>`
+  workers ??= []
+  const missing = [...selected].filter(name => !workers.some(w => w.name === name))
+  if (!workers.length && !missing.length) return html`<a href="#serverless">Connect more workers →</a>`
   return html`<div>
     <h3>Replicas</h3>
     <p>Leave empty to run on this computer. Each selected worker renders one warm-up image.
       The revision changes only after every selected worker succeeds.</p>
     <div class="oc-actions">
+      ${missing.map(name => html`<button type="button" @click=${() => {
+        selected.delete(name)
+        redraw()
+      }}>Remove disconnected worker ${name}</button>`)}
       ${workers.map(w => html`<label>
         <input type="checkbox" name="workers" value=${w.name}
           ?disabled=${w.state !== 'ready' && !selected.has(w.name)}

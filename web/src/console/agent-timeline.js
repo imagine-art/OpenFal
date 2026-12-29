@@ -2,7 +2,6 @@
 // retains the original blobs and only opens one visual source at a time.
 import { readMovie } from '../tools/movie-reader.js'
 import { narration } from '../tools/narration.js'
-import { encodeFrames } from '../tools/media-export.js'
 
 export const shapes = { Wide: [1280, 720], Square: [960, 960], Tall: [720, 1280] }
 export function timeline(items) {
@@ -26,6 +25,12 @@ export function timeline(items) {
 }
 
 async function sound(file, signal) {
+  if (file.type.startsWith('video/')) {
+    const audio = new OfflineAudioContext(2, 1, 48000)
+    return audio.decodeAudioData(await file.arrayBuffer()).catch(() => {
+      throw Error('Cannot read sound from “' + file.name + '”. Set its volume to zero or add the sound as a recording.')
+    })
+  }
   if (file.type !== 'audio/mpeg') return narration(file, signal)
   const track = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await file.arrayBuffer())
   if (track.duration > 60 || track.numberOfChannels > 2) throw Error('Choose a mono or stereo recording up to one minute long.')
@@ -61,7 +66,7 @@ export async function source(file, signal) {
   }
 }
 
-async function mix({ layers, total }, signal) {
+export async function mix({ layers, total }, signal) {
   if (!layers.length) return
   const audio = new OfflineAudioContext(2, Math.ceil(total * 48000), 48000)
   for (const layer of layers) {
@@ -74,42 +79,4 @@ async function mix({ layers, total }, signal) {
     input.start(layer.offset, layer.start, layer.end - layer.start)
   }
   return audio.startRendering()
-}
-
-export async function movie({ items, shape, format }, signal, progress) {
-  const plan = timeline(items)
-  if (!plan.total || plan.total > 60) throw Error('Arrange a video lasting up to 60 seconds.')
-  const [width, height] = shapes[shape]
-  const canvas = Object.assign(document.createElement('canvas'), { width, height })
-  const ctx = canvas.getContext('2d', { alpha: false })
-  const audio = await mix(plan, signal)
-  let current, reader
-  try {
-    return await encodeFrames({
-      canvas, audio, format, signal, progress, total: plan.total,
-      async draw(time) {
-        const shot = plan.shots.findLast(item => item.at <= time)
-        if (current !== shot) {
-          reader?.close()
-          reader = undefined
-          current = shot
-          reader = shot.type === 'video' ? await readMovie(shot.file, signal) : await createImageBitmap(shot.file)
-        }
-        const frame = shot.type === 'video' ? await reader.seek(shot.start + time - shot.at) : reader
-        const w = frame.videoWidth || frame.width, h = frame.videoHeight || frame.height
-        const scale = Math.min(width / w, height / h)
-        ctx.fillStyle = '#101014'
-        ctx.fillRect(0, 0, width, height)
-        ctx.drawImage(frame, (width - w * scale) / 2, (height - h * scale) / 2, w * scale, h * scale)
-        if (shot.caption) {
-          ctx.fillStyle = '#000a'
-          ctx.fillRect(0, height - 86, width, 86)
-          ctx.font = '600 34px sans-serif'
-          ctx.fillStyle = 'white'
-          ctx.textAlign = 'center'
-          ctx.fillText(shot.caption, width / 2, height - 32, width - 60)
-        }
-      },
-    })
-  } finally { reader?.close() }
 }

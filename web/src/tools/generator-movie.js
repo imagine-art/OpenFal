@@ -5,7 +5,8 @@ import { exampleCode } from './generator-guide.js'
 import { publicArtwork } from '../models/api-examples.js'
 import { videoGuide, videoOptions, bottomHelp, videoAnswers, prepareClip, scenes } from './generator-video.js'
 import { encode } from './clip.js'
-import { mountClip } from './film-editor.js'
+import { mountCaptionTool } from './caption-tool.js'
+import { editFilm } from './film-editor.js'
 import { mountVideo } from './video.js'
 import { mountWan } from './wan-panel.js'
 import { readReference } from './image-reference.js'
@@ -426,6 +427,7 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
             wan.scrollIntoView({ block: 'center' })
             wan.querySelector('select')?.focus({ preventScroll: true })
           }}>Make locally with Wan</button>
+          <button type="button" @click=${() => editFilm(signal)}>Open video timeline</button>
           <button type="button" @click=${() => {
             const panel = root.querySelector('.ft-clip details')
             panel.open = true
@@ -443,7 +445,7 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
     </div>`,
     root,
   )
-  mountClip(root, signal)
+  mountCaptionTool(root, signal, editFilm)
   mountVideo(root, runner, signal)
   mountWan(root, runner, signal)
   if (ugc) setupReel(root, signal, usePrompt)

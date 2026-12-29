@@ -60,7 +60,7 @@ export function addControl(field, label) {
     slider.oninput = () => update(slider.value)
     label.append(slider)
     const sync = () => {
-      slider.value = el.value || spec.default || spec.minimum
+      slider.value = el.value || (spec.default ?? spec.minimum)
       slider.title = el.value || 'Move to set ' + name
     }
     el.addEventListener('input', sync)
@@ -129,21 +129,34 @@ export function addControl(field, label) {
           file.onchange = () => {
             const blob = file.files[0]
             if (!blob) return
-            if (blob.size > 10 * 1024 * 1024) {
-              error.textContent = 'Use a file under 10 MiB.'
+            file.value = ''
+            if (!blob.size || blob.size > 10 * 1024 * 1024) {
+              error.textContent = 'Use a non-empty file up to 10 MiB.'
               return
             }
-            apply.disabled = true
+            // Keep the target row in place while the file is read. Cancel stays available.
+            box.inert = apply.disabled = true
+            error.textContent = 'Opening file…'
             const reader = new FileReader()
             reader.onerror = () => { error.textContent = 'Cannot read the file. Try another.' }
             reader.onload = () => {
-              if (dialog.open && child === editor.getEditor(path)) {
+              if (!dialog.open) return
+              try {
+                if (child !== editor.getEditor(path)) throw Error('The field changed. Select the file again.')
                 child.activate?.()
                 child.setValue(reader.result)
                 child.onChange(true)
+                error.textContent = ''
+              } catch (e) {
+                error.textContent = e.message
               }
             }
-            reader.onloadend = () => { apply.disabled = false }
+            const abort = () => reader.abort()
+            controller.signal.addEventListener('abort', abort, { once: true })
+            reader.onloadend = () => {
+              controller.signal.removeEventListener('abort', abort)
+              box.inert = apply.disabled = false
+            }
             reader.readAsDataURL(blob)
           }
           node.append(file)

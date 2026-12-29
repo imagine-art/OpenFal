@@ -115,6 +115,7 @@ export async function agent(context) {
     try {
       for (let i = 0; i < count && !controller.stop && !controller.signal.aborted; i++) {
         turn = snapshot(chat, i ? { ...body, seed: crypto.getRandomValues(new Uint32Array(1))[0] >>> 1 } : body)
+        controller.turnId = turn.id
         controller.progress = paid ? 'Sending to fal…' : 'Making picture ' + (i + 1) + ' of ' + count + '…'
         show()
         await persist()
@@ -136,6 +137,7 @@ export async function agent(context) {
       chat.draft = ''
       chat.reference = undefined
     } catch (error) {
+      if (!turn) throw error
       turn.state = controller.signal.aborted ? 'stopped' : 'failed'
       turn.error = controller.signal.aborted ? 'Stopped. Check the queue before retrying.' : error.message
       note(turn.error)
@@ -148,8 +150,15 @@ export async function agent(context) {
   })
   window.addEventListener('agent-project-updated', async (event) => {
     if (waiting || project.id !== event.detail) return
-    const saved = await db.projects.get(event.detail)
-    if (!saved || signal.aborted) return
+    let saved
+    try {
+      saved = await db.projects.get(event.detail)
+    } catch {
+      note('The project could not be reloaded. Check browser storage and look in Assets for finished pictures.')
+      show()
+      return
+    }
+    if (!saved || signal.aborted || project.id !== event.detail || waiting) return
     project = projectFrom(saved)
     chat = project.chats.find((c) => c.id === project.active)
     show()
@@ -209,7 +218,8 @@ export async function agent(context) {
             <p>${turn.prompt}</p>
             ${turn.image ? html`<img alt="Generated image" src=${turn.image} />` :
               turn.request ? html`<button ?disabled=${busy} @click=${() => context.recover(hosted, turn.request)}>View in Queue</button>`
-              : html`<p>${turn.error || controller?.progress || 'Interrupted. Check Requests before trying again.'}</p>`}
+              : html`<p>${turn.error || (controller?.turnId === turn.id && controller?.progress) ||
+                'Interrupted. Check Requests before trying again.'}</p>`}
             <small>${turn.engine === 'fal' ? 'FLUX Schnell' : turn.body?.model || turn.model ? displayName(turn.body?.model || turn.model) : 'Landscape Studio'} ${turn.body ? '· Seed ' + turn.body.seed : ''}</small>
             <div class="oc-actions">
               <button ?disabled=${busy} @click=${act(async () => {
@@ -239,7 +249,8 @@ export async function agent(context) {
             </div>
           </article>`) : html`<div class="oc-suggest">
             ${suggestions.slice(0, 3).map((_, i) => html`<button ?disabled=${busy} @click=${() => edit('draft', suggestions[(i + offset) % suggestions.length])}>
-              <img alt="" src=${samples[i % samples.length]}>${suggestions[(i + offset) % suggestions.length]}</button>`)}
+              ${samples?.length ? html`<img alt="" src=${samples[(i + offset) % samples.length]}>` : nothing}
+              ${suggestions[(i + offset) % suggestions.length]}</button>`)}
             <button @click=${() => { offset = (offset + 3) % suggestions.length; show() }}>Shuffle</button>
           </div>`}
           ${current ? html`<div class="oc-panel"><h3>Review plan</h3>
@@ -312,6 +323,5 @@ export async function agent(context) {
       </div>
     </div>`)
   }
-  document.querySelector('body > dialog')?.addEventListener('close', show, { signal })
   show()
 }

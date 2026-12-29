@@ -5,17 +5,37 @@ import { eventGroups, timeline, shellCommand, workerTimes } from '../../../runti
 export async function runnerLog({ runner, id, signal, paint, note, root, handle }) {
   let data, sampledAt, chart, timer, busy = false, live = false, newest
   let query = '', level = '', worker = '', range, selected = Number(id)
+  let notificationStatus = '', clipboardFallback = '', chartVersion = 0
   const copy = async text => {
-    await navigator.clipboard.writeText(text)
-    note('Copied')
+    try {
+      await navigator.clipboard.writeText(text)
+      clipboardFallback = ''
+      note('Copied')
+    } catch {
+      clipboardFallback = text
+    }
+    show()
   }
   const chooseRange = bucket => { range = bucket; show() }
   const alerts = handle(async e => {
     live = e.target.checked
-    if (live && 'Notification' in window && Notification.permission === 'default')
-      await Notification.requestPermission().catch(() => {})
-    if (live && !signal.aborted) refresh()
-    else clearTimeout(timer)
+    notificationStatus = ''
+    if (!live) {
+      clearTimeout(timer)
+      return show()
+    }
+    try {
+      const permission = window.Notification?.permission === 'default'
+        ? await Notification.requestPermission() : window.Notification?.permission
+      if (permission !== 'granted')
+        notificationStatus = 'Errors will appear here. Enable browser notifications for desktop alerts.'
+    } catch {
+      notificationStatus = 'This browser could not enable desktop notifications. Errors will appear here.'
+    }
+    if (live && !signal.aborted) {
+      show()
+      await refresh()
+    }
   })
   async function refresh() {
     if (busy || signal.aborted) return
@@ -24,7 +44,10 @@ export async function runnerLog({ runner, id, signal, paint, note, root, handle 
     clearTimeout(timer)
     show()
     try {
-      data = await runner.control({ action: 'summary' })
+      const next = await runner.control({ action: 'summary' })
+      if (!Array.isArray(next?.events) || !Array.isArray(next?.jobs))
+        throw Error('This runner did not send a complete activity log.')
+      data = next
       sampledAt = Date.now()
       if (signal.aborted) return
       const issues = timeline(data).filter(row => row.level === 'error' && row.idx > newest)
@@ -32,7 +55,11 @@ export async function runnerLog({ runner, id, signal, paint, note, root, handle 
         const alert = issues.length + ' new errors. Filter by Error to check the affected requests.'
         note(alert)
         if (window.Notification?.permission === 'granted') {
-          try { new Notification('OpenFal runner logs', { body: alert }) } catch { /* in-page notification */ }
+          try {
+            new Notification('OpenFal runner logs', { body: alert })
+          } catch {
+            notificationStatus = 'Desktop notification failed. Check new errors on this page.'
+          }
         }
       }
       newest = data.events[0]?.idx || 0
@@ -48,26 +75,32 @@ export async function runnerLog({ runner, id, signal, paint, note, root, handle 
     }
   }
   function show() {
+    if (signal.aborted) return
+    const version = ++chartVersion
     chart?.destroy()
     const workers = data ? [data.localWorker, ...(data.workers || [])].filter(Boolean) : []
     const all = data ? timeline(data) : []
     const matches = all.filter(row => (!level || level === row.level) && (!worker || worker === row.worker)
       && [row.id, row.kind, row.worker, row.app].join(' ').toLowerCase().includes(query.toLowerCase()))
     const groups = eventGroups(matches)
+    const workerNames = new Set([...workers.map(w => w.name), ...all.map(row => row.worker), worker].filter(Boolean))
+    if (range && !groups.some(group => group.from === range.from && group.to === range.to)) range = undefined
     const visible = matches.filter(row => (!selected || selected === row.idx) &&
       (!range || row.at >= range.from && row.at < range.to))
     const drain = data?.logDrain
     paint(html`<h1>Runner logs</h1>
       <p>See what happened to each request, from the moment it joined the queue to its result.</p>
       <div class="oc-actions">
-        ${!runner.status ? html`<button class="oc-main" @click=${runner.open}>Connect runner</button>` : ''}
-        <button class="oc-main" ?disabled=${busy} @click=${refresh}>${busy ? 'Checking…' : 'Refresh logs'}</button>
+        ${!runner.status ? html`<button class="oc-main" @click=${runner.open}>Connect runner</button>` :
+          html`<button class="oc-main" ?disabled=${busy} @click=${refresh}>${busy ? 'Checking…' : 'Refresh logs'}</button>`}
         ${data ? html`<label><input type="checkbox" .checked=${live} @change=${alerts} />
           Check every 10 seconds and notify me of errors while this page is open</label>` : ''}
       </div>
+      ${live && notificationStatus ? html`<p role="status">${notificationStatus}</p>` : ''}
       ${data ? html`<section class="oc-panel">
         <div class="oc-title"><h2>Workers</h2><a href="#serverless">Manage workers →</a></div>
-        <p>Activity covers the latest 200 requests with recorded execution times. Busy time includes active requests.</p>
+        <p>Checked ${when(sampledAt)}. Activity covers ${data.jobs.length} recent requests.
+          Busy time includes work in progress and finished jobs with recorded start and end times.</p>
         ${workers.map(slot => {
           const stats = workerTimes(slot.name, data.jobs, sampledAt)
           return html`<div class="oc-entry">
@@ -79,7 +112,7 @@ export async function runnerLog({ runner, id, signal, paint, note, root, handle 
           <button @click=${() => { worker = slot.name; query = level = ''; selected = range = undefined; show() }}>Show ${slot.name} events</button>
         </div>`})}
         <a href="#cluster">Startup and logs for cluster workers →</a>
-        <a href="#usage">View usage and waiting times →</a>
+        <a href="#usage/fleet">View usage and waiting times →</a>
       </section>
       <section class="oc-panel">
         <div class="oc-title"><h2>Recent changes</h2>
@@ -95,7 +128,7 @@ export async function runnerLog({ runner, id, signal, paint, note, root, handle 
           </select>
           <select aria-label="Worker" @change=${e => { worker = e.target.value; selected = range = undefined; show() }}>
             <option value="" ?selected=${!worker}>All workers</option>
-            ${workers.map(w => html`<option ?selected=${worker === w.name}>${w.name}</option>`)}
+            ${Array.from(workerNames, name => html`<option ?selected=${worker === name}>${name}</option>`)}
           </select>
           <button @click=${() => { worker = level = query = ''; selected = range = undefined; show() }}>Clear filters</button>
         </div>
@@ -126,7 +159,7 @@ export async function runnerLog({ runner, id, signal, paint, note, root, handle 
       </details>
       <details class="oc-panel"><summary>Advanced · Hosted runners</summary>
         <p>Use your own account with permission to read app logs.</p>
-        ${!runner.status?.providers?.includes('fal') ? html`<button @click=${runner.open}>Connect your fal key</button>` :
+        ${!runner.status?.providers?.includes('fal') ? html`<button @click=${() => runner.open(true)}>Connect your fal key</button>` :
           html`<div class="oc-actions">
             <a href="#platform/serverlessListAppEvents">Startup and app events →</a>
             <a href="#platform/serverlessGetRunnerHistory">Runner history →</a>
@@ -144,10 +177,17 @@ export async function runnerLog({ runner, id, signal, paint, note, root, handle 
           <label>Runner ID<input name="runnerId" required maxlength="128" /></label>
           <button>Copy shell command</button>
         </form>
-      </details>`)
+      </details>
+      ${clipboardFallback ? html`<dialog aria-label="Copy manually" @cancel=${() => { clipboardFallback = ''; show() }}>
+        <p>The browser blocked copying. Select and copy this text.</p>
+        <pre>${clipboardFallback}</pre>
+        <button @click=${() => { clipboardFallback = ''; show() }}>Close</button>
+      </dialog>` : ''}`)
+    const dialog = root.querySelector('dialog')
+    if (dialog && !dialog.open) dialog.showModal()
     const canvas = root.querySelector('canvas')
     if (canvas) import('chart.js/auto').then(({ default: Chart }) => {
-      if (!canvas.isConnected || signal.aborted) return
+      if (!canvas.isConnected || signal.aborted || version !== chartVersion) return
       chart?.destroy()
       chart = new Chart(canvas, {
         type: 'bar',

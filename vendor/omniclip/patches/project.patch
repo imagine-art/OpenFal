@@ -1,0 +1,824 @@
+diff --git a/s/context/actions.ts b/s/context/actions.ts
+index 67d5e49..cef1d15 100644
+--- a/s/context/actions.ts
++++ b/s/context/actions.ts
+@@ -6,14 +6,15 @@ import {actionize_historical, actionize_non_historical} from "./../utils/actioni
+ import {AnyEffect, AudioEffect, ExportStatus, Font, FontStyle, ImageEffect, TextAlign, TextEffect, EffectRect, VideoEffect} from "./types.js"
+ 
+ export const non_historical_actions = actionize_non_historical({
+-	zoom_in: state => () => {
++	set_zoom: state => (zoom: number) => { state.zoom = zoom },
++    zoom_in: state => () => {
+ 		state.zoom += 0.1
+ 	},
+ 	zoom_out: state => () => {
+ 		state.zoom -= 0.1
+ 	},
+ 	set_timecode: state => (timecode: number) => {
+-		state.timecode = timecode
++		state.timecode = Math.max(0, timecode)
+ 	},
+ 	increase_timecode: state => (by_milliseconds: number) => {
+ 		state.timecode += by_milliseconds
+@@ -55,6 +56,17 @@ export const non_historical_actions = actionize_non_historical({
+ })
+ 
+ export const historical_actions = actionize_historical({
++    restore_cut: state => (cut: typeof state) => {
++        Object.assign(state, cut)
++    },
++    set_volume: state => (id: string, volume: number) => {
++        const effect = state.effects.find(item => item.id === id)
++        if (effect) effect.volume = volume
++    },
++    set_transform: state => (id: string, rect: Partial<EffectRect>) => {
++        const effect = state.effects.find(item => item.id === id)
++        if (effect && effect.kind !== "audio") Object.assign(effect.rect, rect)
++    },
+ 	set_project_name: state => (value: string) => {
+ 		state.projectName = value
+ 	},
+diff --git a/s/context/context.ts b/s/context/context.ts
+index 23f561f..86b50c7 100644
+--- a/s/context/context.ts
++++ b/s/context/context.ts
+@@ -1,34 +1,19 @@
+-import {AppCore, Pojo, Nexus, ZipAction, watch, signals} from "@benev/slate"
+-import {slate, Context, PanelSpec} from "@benev/construct/x/mini.js"
++import {AppCore, Context, Nexus, ZipAction, watch, signals} from "@benev/slate"
+ 
+-import {store} from "./controllers/store/store.js"
+-import {removeLoadingPageIndicator} from "../main.js"
+ import {Media} from "./controllers/media/controller.js"
+ import {Timeline} from "./controllers/timeline/controller.js"
+ import {Compositor} from "./controllers/compositor/controller.js"
+-import {historical_state, non_historical_state} from "./state.js"
+-import {VideoExport} from "./controllers/video-export/controller.js"
++import {non_historical_state} from "./state.js"
+ import {HistoricalState, NonHistoricalState, State} from "./types.js"
+ import {historical_actions, non_historical_actions} from "./actions.js"
+-import {FFmpegHelper} from "./controllers/video-export/helpers/FFmpegHelper/helper.js"
+-import {StockLayouts} from "@benev/construct/x/context/controllers/layout/parts/utils/stock_layouts.js"
+-
+-export interface MiniContextOptions {
+-	projectId: string
+-	panels: Pojo<PanelSpec>,
+-	layouts: StockLayouts
+-}
+ 
+ export class OmniContext extends Context {
+ 	#non_historical_state =  watch.stateTree<NonHistoricalState>(non_historical_state)
+ 
+ 	#non_historical_actions = ZipAction.actualize(this.#non_historical_state, non_historical_actions)
+ 
+-	#store = store(localStorage)
+-
+ 	#listen_for_state_changes() {
+ 		watch.track(() => this.#core.state, (state) => {
+-			this.#save_to_storage(state)
+ 			this.#updateAnimationTimeline(state)
+ 		})
+ 		watch.track(() => this.#core.state.effects, (effects) => {
+@@ -36,26 +21,11 @@ export class OmniContext extends Context {
+ 		})
+ 	}
+ 
+-	#save_to_storage(state: HistoricalState) {
+-		if(state.projectId) {
+-			this.#store[state.projectId] = {
+-				projectName: state.projectName,
+-				projectId: state.projectId,
+-				effects: state.effects,
+-				tracks: state.tracks
+-			}
+-		}
+-	}
+-
+ 	#updateAnimationTimeline(state: HistoricalState) {
+-		const timelineDuration = Math.max(...state.effects.map(effect => effect.start_at_position + (effect.end - effect.start)))
++		const timelineDuration = Math.max(0, ...state.effects.map(effect => effect.start_at_position + (effect.end - effect.start)))
+ 		this.controllers.compositor.managers.animationManager.updateTimelineDuration(timelineDuration)
+ 	}
+ 
+-	#state_from_storage(projectId: string): HistoricalState {
+-		return this.#store[projectId]
+-	}
+-
+ 	// state tree with history
+ 	#core: AppCore<HistoricalState, typeof historical_actions>
+ 
+@@ -72,12 +42,12 @@ export class OmniContext extends Context {
+ 
+ 	undo(state: State) {
+ 		this.#core.history.undo()
+-		this.controllers.compositor.update_canvas_objects(state)
++		this.controllers.compositor.update_canvas_objects(this.state)
+ 	}
+ 
+ 	redo(state: State) {
+ 		this.#core.history.redo()
+-		this.controllers.compositor.update_canvas_objects(state)
++		this.controllers.compositor.update_canvas_objects(this.state)
+ 	}
+ 
+ 	clear_project() {
+@@ -90,53 +60,53 @@ export class OmniContext extends Context {
+ 		return this.#core.history.annals
+ 	}
+ 
+-	helpers = {
+-		ffmpeg: new FFmpegHelper(this.actions)
+-	}
+-
+ 	is_webcodecs_supported = signals.op<any>()
+ 
+ 	controllers: {
+ 		timeline: Timeline,
+ 		compositor: Compositor
+ 		media: Media
+-		video_export: VideoExport
+ 	}
+ 
+ 	#check_if_webcodecs_supported() {
+-		if(!window.VideoEncoder && !window.VideoDecoder) {
++		if(!window.VideoEncoder || !window.VideoFrame) {
+ 			this.is_webcodecs_supported.setError("webcodecs-not-supported")
+ 		} else {
+ 			this.is_webcodecs_supported.setReady(true)
+ 		}
+ 	}
+ 	
+-	//after loading state from localstorage, compositor objects must be recreated
+-	#recreate_project_from_localstorage_state(state: State, media: Media) {
+-		this.controllers.compositor.recreate(state.effects, media)
+-	}
++	ready: Promise<void>
+ 
+-	constructor(options: MiniContextOptions) {
+-		super(options)
++    constructor(initial: HistoricalState, media: Media, history?: OmniContext["history"]) {
++        super()
+ 		this.#core = new AppCore({
+-			initial_state: this.#state_from_storage(options.projectId) ?? {...historical_state, projectId: options.projectId},
++			initial_state: history?.snapshots[0] ?? initial,
+ 			history_limit: 64,
+ 			actions_blueprint: ZipAction.blueprint<HistoricalState>()(historical_actions)
+ 		})
+-		this.#check_if_webcodecs_supported()
++		if (history) {
++            // Replay cuts in Slate before binding the compositor to this project.
++            const actions = this.#core.actions
++            for (const snapshot of history.snapshots.slice(1)) actions.restore_cut(snapshot)
++            if (history.snapshots.length) actions.restore_cut(initial)
++            for (const action of [...history.future].reverse()) {
++                const apply = actions[action.purpose[0] as keyof typeof actions] as (...args: any[]) => void
++                apply(...action.params)
++            }
++            for (const _ of history.future) this.#core.history.undo()
++        }
++        this.#check_if_webcodecs_supported()
+ 		const compositor = new Compositor(this.actions)
+-		const media = new Media(this.actions) 
+ 		this.controllers = {
+ 			compositor,
+ 			media,
+ 			timeline: new Timeline(this.actions, media, compositor),
+-			video_export: new VideoExport(this.actions, compositor, media),
+ 		}
+ 		this.#listen_for_state_changes()
+-		this.#recreate_project_from_localstorage_state(this.state, this.controllers.media)
+-		removeLoadingPageIndicator()
++		this.ready = compositor.recreate(initial.effects, media)
+ 	}
+ }
+ 
+-export const omnislate = slate as Nexus<OmniContext>
++export const omnislate = new Nexus<OmniContext>()
+ export const {shadow_component, shadow_view, light_view, light_component} = omnislate
+diff --git a/s/context/controllers/compositor/controller.ts b/s/context/controllers/compositor/controller.ts
+index aef6f91..397e369 100644
+--- a/s/context/controllers/compositor/controller.ts
++++ b/s/context/controllers/compositor/controller.ts
+@@ -1,5 +1,5 @@
+ import {pub, reactor, signal} from "@benev/slate"
+-import {Canvas, Rect} from "fabric/dist/fabric.mjs"
++import {Canvas, Rect} from "fabric"
+ 
+ import {Actions} from "../../actions.js"
+ import {Media} from "../media/controller.js"
+@@ -40,7 +40,7 @@ export class Compositor {
+ 	managers: Managers
+ 
+ 	constructor(private actions: Actions) {
+-	this.canvas = new Canvas(this.canvas_element, {width: 1920, height: 1080, renderOnAddRemove: true, preserveObjectStacking: true, imageSmoothingEnabled: false})
++	this.canvas = new Canvas(this.canvas_element, {width: 1920, height: 1080, renderOnAddRemove: true, preserveObjectStacking: true, enableRetinaScaling: false, selection: false, imageSmoothingEnabled: false})
+ 	this.init_guidelines()
+ 	this.#on_new_canvas_object_set_handle_styles()
+ 	this.#on_selected_canvas_object()
+@@ -103,7 +103,7 @@ export class Compositor {
+ 	}
+ 
+ 	get_effects_relative_to_timecode(effects: AnyEffect[], timecode: number) {
+-		return effects.filter(effect => effect.start_at_position <= timecode && timecode <= effect.start_at_position + (effect.end - effect.start))
++		return effects.filter(effect => effect.start_at_position <= timecode && timecode < effect.start_at_position + (effect.end - effect.start))
+ 	}
+ 
+ 	#update_currently_played_effects(effects: AnyEffect[], timecode: number, exporting?: boolean) {
+@@ -121,21 +121,20 @@ export class Compositor {
+ 	}
+ 
+ 	#draw_in_correct_order(effects: AnyEffect[]) {
+-		const max_track = 4 // lower track means it should draw on top of higher tracks, although moveObjectTo z-index works in reverse
+ 		for(const effect of effects) {
+ 			if(effect.kind === "image") {
+ 				const image = this.managers.imageManager.get(effect.id)
+ 				if(image)
+-					this.canvas.moveObjectTo(image, max_track - effect.track)
++					this.canvas.bringObjectToFront(image)
+ 			}
+ 			else if(effect.kind === "video") {
+ 				const video = this.managers.videoManager.get(effect.id)
+ 				if(video)
+-					this.canvas.moveObjectTo(video, max_track - effect.track)
++					this.canvas.bringObjectToFront(video)
+ 			}
+ 			else if(effect.kind === "text") {
+ 				const text = this.managers.textManager.get(effect.id)!
+-				this.canvas.moveObjectTo(text, max_track - effect.track)
++				this.canvas.bringObjectToFront(text)
+ 			}
+ 		}
+ 	}
+@@ -146,7 +145,7 @@ export class Compositor {
+ 			if(effect.kind === "audio") {
+ 				const audio = this.managers.audioManager.get(effect.id)
+ 				if(!redraw && audio?.paused && this.#is_playing.value) {await audio.play()}
+-				if(redraw && timecode && audio) {
++				if(redraw && audio) {
+ 					const current_time = this.get_effect_current_time_relative_to_timecode(effect, timecode)
+ 					audio.currentTime = current_time
+ 					await this.#onSeeked(audio)
+@@ -157,7 +156,7 @@ export class Compositor {
+ 				const video = this.managers.videoManager.get(effect.id)
+ 				const element = video?._originalElement as HTMLVideoElement | null
+ 				if(!redraw && element?.paused && this.#is_playing.value) {await element.play()}
+-				if(redraw && timecode && element) {
++				if(redraw && element) {
+ 					const current_time = this.get_effect_current_time_relative_to_timecode(effect, timecode)
+ 					element.currentTime = current_time
+ 					await this.#onSeeked(element)
+@@ -263,25 +262,13 @@ export class Compositor {
+ 			if(e.target) {this.canvas.setActiveObject(e.target)}
+ 			if(selected_effect?.kind === "text") {this.managers.textManager.set_clicked_effect(selected_effect)}
+ 		})
+-		this.canvas.on("mouse:up", (e) => {
+-			//@ts-ignore
+-			const selected_effect = e.target ? e.target.effect as Exclude<AnyEffect, AudioEffect> : null
+-			if(selected_effect) {
+-				const {rect: {position_on_canvas: {x, y}}} = selected_effect
+-				if(x !== e.target!.left || y !== e.target!.top) {
+-					this.actions.set_position_on_canvas(selected_effect, e.target!.left, e.target!.top);
+-					this.actions.set_rotation(selected_effect, e.target!.angle)
+-					this.actions.set_effect_scale(selected_effect, e.target!.getObjectScaling())
+-					//@ts-ignore
+-					e.target.effect = {...e.target.effect,
+-						rect: {position_on_canvas: {x: e.target!.left, y: e.target!.top},
+-						rotation: e.target!.angle,
+-						scaleX: e.target!.getObjectScaling().x,
+-						scaleY: e.target!.getObjectScaling().y}
+-					} as Exclude<AnyEffect, AudioEffect>
+-				}
+-			}
+-		})
++		this.canvas.on("object:modified", ({target}) => {
++            const effect = (target as any)?.effect
++            if (effect) this.actions.set_transform(effect.id, {
++                position_on_canvas: {x: target.left, y: target.top},
++                rotation: target.angle, scaleX: target.scaleX, scaleY: target.scaleY,
++            })
++        })
+ 	}
+ 
+ 	async recreate(effects: AnyEffect[], media: Media) {
+@@ -322,7 +309,16 @@ export class Compositor {
+ 					object.angle = effect.rect.rotation
+ 					object.scaleX = effect.rect.scaleX
+ 					object.scaleY = effect.rect.scaleY
+-					object.setCoords()
++					Object.assign(object, {effect})
++                    if (effect.kind === "text") {
++                        object.set({
++                            text: effect.content, fontSize: effect.size, textAlign: effect.align,
++                            fontFamily: effect.font, fill: effect.color,
++                            fontWeight: effect.style === "bold" ? "bold" : "normal",
++                            fontStyle: effect.style === "italic" ? "italic" : "normal"
++                        })
++                    }
++                    object.setCoords()
+ 					this.canvas.renderAll()
+ 				}
+ 			}
+diff --git a/s/context/controllers/compositor/lib/aligning_guidelines.ts b/s/context/controllers/compositor/lib/aligning_guidelines.ts
+index 5bf072f..9d42be2 100644
+--- a/s/context/controllers/compositor/lib/aligning_guidelines.ts
++++ b/s/context/controllers/compositor/lib/aligning_guidelines.ts
+@@ -1,4 +1,4 @@
+-import {Canvas, Point, FabricObject, util, BasicTransformEvent, TPointerEvent, FabricObjectProps, SerializedObjectProps, ObjectEvents} from "fabric/dist/fabric.mjs"
++import {Canvas, Point, FabricObject, util, BasicTransformEvent, TPointerEvent, FabricObjectProps, SerializedObjectProps, ObjectEvents} from "fabric"
+ import {Keys} from "./util.js"
+ 
+ type VerticalLineCoords = {
+diff --git a/s/context/controllers/compositor/parts/audio-manager.ts b/s/context/controllers/compositor/parts/audio-manager.ts
+index ee13b24..1f76327 100644
+--- a/s/context/controllers/compositor/parts/audio-manager.ts
++++ b/s/context/controllers/compositor/parts/audio-manager.ts
+@@ -11,7 +11,7 @@ export class AudioManager extends Map<string, HTMLAudioElement> {
+ 	constructor(private compositor: Compositor, private actions: Actions) {super()}
+ 
+ 	create_and_add_audio_effect(audio: Audio, state: State) {
+-		const duration = audio.element.duration * 1000
++		const duration = audio.duration
+ 		const adjusted_duration_to_timebase = Math.floor(duration / (1000/state.timebase)) * (1000/state.timebase)
+ 		const effect: AudioEffect = {
+ 			id: generate_id(),
+@@ -34,7 +34,8 @@ export class AudioManager extends Map<string, HTMLAudioElement> {
+ 	add_audio_effect(effect: AudioEffect, file: File, recreate?: boolean) {
+ 		const audio = document.createElement("audio")
+ 		const source = document.createElement("source")
+-		source.type = "audio/mp3"
++		source.type = file.type
++		audio.volume = effect.volume ?? 1
+ 		source.src = URL.createObjectURL(file)
+ 		audio.append(source)
+ 		this.set(effect.id, audio)
+diff --git a/s/context/controllers/compositor/parts/image-manager.ts b/s/context/controllers/compositor/parts/image-manager.ts
+index c32fcf4..71be889 100644
+--- a/s/context/controllers/compositor/parts/image-manager.ts
++++ b/s/context/controllers/compositor/parts/image-manager.ts
+@@ -1,5 +1,5 @@
+ import {generate_id} from "@benev/slate"
+-import {FabricImage} from "fabric/dist/index.mjs"
++import {FabricImage} from "fabric"
+ 
+ import {Compositor} from "../controller.js"
+ import {Actions} from "../../../actions.js"
+@@ -12,6 +12,7 @@ export class ImageManager extends Map<string, FabricImage> {
+ 	constructor(private compositor: Compositor, private actions: Actions) {super()}
+ 
+ 	async create_and_add_image_effect(image: Image, state: State) {
++		await image.element.decode()
+ 		const effect: ImageEffect = {
+ 			id: generate_id(),
+ 			kind: "image",
+@@ -31,7 +32,10 @@ export class ImageManager extends Map<string, FabricImage> {
+ 				scaleY: 1
+ 			}
+ 		}
+-		const {position, track} = find_place_for_new_effect(state.effects, state.tracks)
++		const r = effect.rect
++        r.scaleX = r.scaleY = Math.min(state.settings.width/r.width, state.settings.height/r.height)
++        r.position_on_canvas = {x: (state.settings.width-r.width*r.scaleX)/2, y: (state.settings.height-r.height*r.scaleY)/2}
++        const {position, track} = find_place_for_new_effect(state.effects, state.tracks)
+ 		effect.start_at_position = position!
+ 		effect.track = track
+ 		await this.add_image_effect(effect, image.file)
+diff --git a/s/context/controllers/compositor/parts/text-manager.ts b/s/context/controllers/compositor/parts/text-manager.ts
+index e9f6422..cd88051 100644
+--- a/s/context/controllers/compositor/parts/text-manager.ts
++++ b/s/context/controllers/compositor/parts/text-manager.ts
+@@ -1,5 +1,5 @@
+ import {generate_id} from "@benev/slate"
+-import {FabricText} from "fabric/dist/index.mjs"
++import {FabricText} from "fabric"
+ 
+ import {Compositor} from "../controller.js"
+ import {Actions} from "../../../actions.js"
+@@ -21,9 +21,9 @@ export class TextManager extends Map<string, FabricText> {
+ 			end: 5000,
+ 			track: 0,
+ 			size: 38,
+-			content: "example",
++			content: "Title",
+ 			style: "normal",
+-			font: "Lato",
++			font: "Inter Variable",
+ 			color: "#e66465",
+ 			align: "center",
+ 			rect: {
+@@ -105,7 +105,8 @@ export class TextManager extends Map<string, FabricText> {
+ 		this.actions.set_font_style(effect, style)
+ 		this.#clicked_effect!.style = style
+ 		const text = this.compositor.canvas.getActiveObject()! as FabricText
+-		text.set("fontStyle", style)
++		text.set("fontStyle", style === "italic" ? "italic" : "normal")
++		text.set("fontWeight", style === "bold" ? "bold" : "normal")
+ 		update_compositor()
+ 	}
+ 
+@@ -147,6 +148,6 @@ export class TextManager extends Map<string, FabricText> {
+ 			height
+ 		}
+ 		this.#clicked_effect!.rect = rect
+-		this.actions.set_text_rect(this.#clicked_effect!, {...rect})
++
+ 	}
+ }
+diff --git a/s/context/controllers/compositor/parts/video-manager.ts b/s/context/controllers/compositor/parts/video-manager.ts
+index 4462c1c..b3373e0 100644
+--- a/s/context/controllers/compositor/parts/video-manager.ts
++++ b/s/context/controllers/compositor/parts/video-manager.ts
+@@ -1,5 +1,5 @@
+ import {generate_id} from "@benev/slate"
+-import {FabricImage} from "fabric/dist/index.mjs"
++import {FabricImage} from "fabric"
+ 
+ import {Compositor} from "../controller.js"
+ import {Actions} from "../../../actions.js"
+@@ -15,12 +15,13 @@ export class VideoManager extends Map<string, FabricImage> {
+ 	}
+ 
+ 	create_and_add_video_effect(video: Video, state: State) {
+-		const adjusted_duration_to_timebase = Math.floor(video.duration / (1000/state.timebase)) * (1000/state.timebase) - 200
++		const adjusted_duration_to_timebase = Math.floor(video.duration / (1000/state.timebase)) * (1000/state.timebase)
+ 		const effect: VideoEffect = {
+ 			frames: video.frames,
+ 			id: generate_id(),
+ 			name: video.file.name,
+ 			kind: "video",
++			volume: 0,
+ 			file_hash: video.hash,
+ 			raw_duration: video.duration,
+ 			duration: adjusted_duration_to_timebase,
+@@ -38,7 +39,10 @@ export class VideoManager extends Map<string, FabricImage> {
+ 				scaleY: 1
+ 			}
+ 		}
+-		const {position, track} = find_place_for_new_effect(state.effects, state.tracks)
++		const r = effect.rect
++        r.scaleX = r.scaleY = Math.min(state.settings.width/r.width, state.settings.height/r.height)
++        r.position_on_canvas = {x: (state.settings.width-r.width*r.scaleX)/2, y: (state.settings.height-r.height*r.scaleY)/2}
++        const {position, track} = find_place_for_new_effect(state.effects, state.tracks)
+ 		effect.start_at_position = position!
+ 		effect.track = track
+ 		this.add_video_effect(effect, video.file)
+@@ -47,11 +51,14 @@ export class VideoManager extends Map<string, FabricImage> {
+ 	add_video_effect(effect: VideoEffect, file: File, recreate?: boolean) {
+ 		const element = document.createElement('video')
+ 		const obj = URL.createObjectURL(file)
++		element.playsInline = true
++		element.volume = effect.volume ?? 1
+ 		element.src = obj
+ 		element.load()
+ 		element.width = effect.rect.width
+ 		element.height = effect.rect.height
+ 		const video = new FabricImage(element, {
++			angle: effect.rect.rotation,
+ 			top: effect.rect.position_on_canvas.y,
+ 			left: effect.rect.position_on_canvas.x,
+ 			scaleX: effect.rect.scaleX,
+diff --git a/s/context/controllers/media/controller.ts b/s/context/controllers/media/controller.ts
+index 7f72f7f..e073338 100644
+--- a/s/context/controllers/media/controller.ts
++++ b/s/context/controllers/media/controller.ts
+@@ -1,178 +1,31 @@
+ import {pub} from "@benev/slate"
+-import {quick_hash} from "@benev/construct"
+-import type { ReadChunkFunc, VideoTrack, MediaInfo } from 'mediainfo.js'
+-//@ts-ignore
+-import {mediaInfoFactory} from 'mediainfo.js/dist/esm-bundle/index.min.js'
+-
+-import {Actions} from "../../actions.js"
+ import {Video, VideoFile, AnyMedia, ImageFile, Image, AudioFile, Audio} from "../../../components/omni-media/types.js"
+ 
+-function makeReadChunk(file: File): ReadChunkFunc {
+-	return async (chunkSize: number, offset: number) =>
+-		new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer())
+-}
+-
+-async function getMediaInfo() {
+-	return await new mediaInfoFactory({
+-		locateFile: () => `${window.location.origin}/assets/MediaInfoModule.wasm` // Path to the wasm file
+-	})
+-}
+-
+-const mediainfo = await getMediaInfo() as MediaInfo
+-
++// The host owns each project's source files. Deleted media stays available
++// to the undo history while the project is open.
+ export class Media extends Map<string, File> {
+-	#database_request = window.indexedDB.open("database", 3)
+-	#opened = false
+-	#files_ready = false
+-	on_media_change = pub<{files: AnyMedia[], action: "removed" | "added" | "placeholder"}>()
+-
+-	constructor(private actions: Actions) {
+-		super()
+-		this.#database_request.onerror = (event) => {
+-			console.error("Why didn't you allow my web app to use IndexedDB?!")
+-		}
+-		this.#database_request.onsuccess = (event) => {
+-			console.log("success")
+-		}
+-		this.#database_request.onupgradeneeded = (event) => {
+-			const database = (event.target as IDBRequest).result as IDBDatabase
+-			const objectStore = database.createObjectStore("files", {keyPath: "hash"})
+-			objectStore!.createIndex("file", "file", { unique: true })
+-			objectStore!.transaction.oncomplete = (event) => {
+-				console.log("complete")
+-			}
+-		}
+-		this.#database_request.onsuccess = async (e) => {
+-			this.#opened = true
+-		}
+-	}
+-
+-	#is_db_opened() {
+-		return new Promise((resolve) => {
+-			if(this.#opened) {
+-				resolve(true)
+-			} else {
+-				const interval = setInterval(() => {
+-					if(this.#opened) {
+-						resolve(true)
+-						clearInterval(interval)
+-					}
+-				}, 100)
+-			}
+-		})
+-	}
++    on_media_change = pub<{files: AnyMedia[], action: "removed" | "added" | "placeholder"}>()
+ 
+-	are_files_ready() {
+-		return new Promise((resolve) => {
+-			if(this.#files_ready) {
+-				resolve(true)
+-			} else {
+-				const interval = setInterval(() => {
+-					if(this.#files_ready) {
+-						resolve(true)
+-						clearInterval(interval)
+-					}
+-				}, 100)
+-			}
+-		})
+-	}
+-
+-	async get_file(file_hash: string) {
+-		await this.are_files_ready()
+-		return this.get(file_hash)
+-	}
+-
+-	async get_imported_files(): Promise<AnyMedia[]> {
+-		return new Promise(async (resolve, reject) => {
+-			await this.#is_db_opened()
+-			const transaction = this.#database_request.result.transaction(["files"])
+-			const files_handles_store = transaction.objectStore("files")
+-			const request = files_handles_store.getAll()
+-
+-			request.onsuccess = async () => {
+-				try {
+-					const files: AnyMedia[] = request.result || []
+-					for(const {hash, file} of files) {
+-						this.set(hash, file)
+-					}
+-					this.#files_ready = true
+-					resolve(files)
+-				} catch (error) {
+-					reject(error)
+-				}
+-			}
+-
+-			request.onerror = () => {
+-				reject(new Error("Failed to retrieve files from the database"));
+-			}
+-		})
+-	}
+-
+-	delete_file(file: AnyMedia) {
+-		const request = this.#database_request.result
+-			.transaction(["files"], "readwrite")
+-			.objectStore("files")
+-			.delete(file.hash)
+-		request.onsuccess = (event) => {
+-			this.on_media_change.publish({files: [file], action: "removed"})
+-		}
+-	}
+-
+-	async import_file(input: HTMLInputElement) {
+-		this.#files_ready = false
+-		this.on_media_change.publish({files: [], action: "placeholder"})
+-		const imported_file = input.files?.[0]
+-		const video_info = imported_file?.type.startsWith('video')
+-			? await mediainfo.analyzeData(
+-					imported_file.size,
+-					makeReadChunk(imported_file)
+-				)
+-			: null
+-		if(imported_file) {
+-			const hash = await quick_hash(imported_file)
+-			const transaction = this.#database_request.result.transaction(["files"], "readwrite")
+-			const files_store = transaction.objectStore("files")
+-			const check_if_duplicate = files_store.count(hash)
+-			this.set(hash, imported_file)
+-			check_if_duplicate!.onsuccess = () => {
+-				const not_duplicate = check_if_duplicate.result === 0
+-				if(not_duplicate) {
+-					if(imported_file.type.startsWith("image")) {
+-						files_store.add({file: imported_file, hash, kind: "image"})
+-						this.on_media_change.publish({files: [{file: imported_file, hash, kind: "image"}], action: "added"})
+-					}
+-					else if(imported_file.type.startsWith("video")) {
+-						const track = video_info!.media?.track[0] as VideoTrack
+-						const duration = track?.Duration! * 1000
+-						const frames = track.FrameCount!
+-						files_store.add({file: imported_file, hash, kind: "video", frames, duration})
+-						this.on_media_change.publish({files: [{file: imported_file, hash, kind: "video", frames, duration}], action: "added"})
+-					}
+-					else if(imported_file.type.startsWith("audio")) {
+-						files_store.add({file: imported_file, hash, kind: "audio"})
+-						this.on_media_change.publish({files: [{file: imported_file, hash, kind: "audio"}], action: "added"})
+-					}
+-				}
+-				this.#files_ready = true
+-			}
+-			check_if_duplicate!.onerror = (error) => console.log("error")
+-		}
+-	}
++    constructor(public files: AnyMedia[], public import_file: (input: HTMLInputElement) => void, public delete_file: (item: AnyMedia) => void) {
++        super(files.map(({hash, file}) => [hash, file]))
++    }
++    async are_files_ready() {return true}
++    async get_file(hash: string) {return this.get(hash)}
++    async get_imported_files() {return this.files}
+ 
+ 	create_video_thumbnail(video: HTMLVideoElement): Promise<string> {
+ 		const canvas = document.createElement("canvas")
+ 		canvas.width = 150
+ 		canvas.height = 50
+ 		const ctx = canvas.getContext("2d")
+-		video.currentTime = 1000/60
+-		const f = (resolve: (url: string) => void) => {
++				const f = (resolve: (url: string) => void) => {
+ 			ctx?.drawImage(video, 0, 0, 150, 50)
+ 			const url = canvas.toDataURL()
+ 			resolve(url)
+-			removeEventListener("seeked", () => f(resolve))
+ 		}
+-		return new Promise((resolve) => {
+-			video.addEventListener("seeked", () => f(resolve))
++		return new Promise<string>((resolve, reject) => {
++			video.addEventListener("error", () => reject(Error("Could not load the video.")), {once:true})
++			video.addEventListener("loadeddata", () => f(resolve), {once:true})
+ 		})
+ 	}
+ 
+@@ -187,12 +40,12 @@ export class Media extends Map<string, File> {
+ 	}
+ 
+ 	create_audio_elements(files: AudioFile[]) {
+-		const audios: Audio[] = files.map(({file, hash}) => {
++		const audios: Audio[] = files.map(({file, hash, duration}) => {
+ 			const audio = document.createElement("audio")
+ 			const url = URL.createObjectURL(file)
+ 			audio.src = url
+ 			audio.load()
+-			return {element: audio, file, hash, kind: "audio", url}
++			return {element: audio, file, hash, duration, kind: "audio", url}
+ 		})
+ 		return audios
+ 	}
+@@ -202,6 +55,8 @@ export class Media extends Map<string, File> {
+ 		for(const {file, hash, frames, duration} of files) {
+ 			const video = document.createElement('video')
+ 			video.src = URL.createObjectURL(file)
++			video.playsInline = true
++			video.muted = true
+ 			video.load()
+ 			const url = await this.create_video_thumbnail(video)
+ 			videos.push({element: video, file, hash, kind: "video", thumbnail: url, frames, duration})
+diff --git a/s/context/controllers/timeline/controller.ts b/s/context/controllers/timeline/controller.ts
+index df54b8c..29b20a8 100644
+--- a/s/context/controllers/timeline/controller.ts
++++ b/s/context/controllers/timeline/controller.ts
+@@ -174,8 +174,8 @@ export class Timeline {
+ 		const normalized_timecode = this.#normalize_to_timebase(state)
+ 		const is_between = get_effects_at_timestamp([effect], normalized_timecode)
+ 		const if_split_effect_is_atleast_one_frame = 
+-			normalized_timecode - effect.start_at_position >= state.timebase &&
+-			(effect.start_at_position + effect.end) - normalized_timecode >= state.timebase
++			normalized_timecode - effect.start_at_position >= 1000/state.timebase &&
++			(effect.start_at_position + effect.end - effect.start) - normalized_timecode >= 1000/state.timebase
+ 		if(is_between.length !== 0 && if_split_effect_is_atleast_one_frame) {
+ 			const end = normalized_timecode - (effect.start_at_position - effect.start)
+ 			this.actions.set_effect_end(effect, end)
+diff --git a/s/context/controllers/timeline/parts/drag-related/effect-trim.ts b/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
+index 5ee439e..41df348 100644
+--- a/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
++++ b/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
+@@ -85,6 +85,9 @@ export class effectTrimHandler {
+ 		this.initial_start_position = effect.start_at_position
+ 		this.initial_start = effect.start
+ 		this.initial_end = effect.end
++        this.#start = effect.start
++        this.#start_at = effect.start_at_position
++        this.#end = effect.end
+ 		this.side = side
+ 		this.effect = effect
+ 		this.grabbed = true
+diff --git a/s/context/controllers/timeline/parts/filmstrip.ts b/s/context/controllers/timeline/parts/filmstrip.ts
+index fd762dc..3a4565f 100644
+--- a/s/context/controllers/timeline/parts/filmstrip.ts
++++ b/s/context/controllers/timeline/parts/filmstrip.ts
+@@ -2,7 +2,6 @@ import {GoldElement} from "@benev/slate"
+ 
+ import {VideoEffect} from "../../../types.js"
+ import {Media} from "../../media/controller.js"
+-import {FFmpegHelper} from "../../video-export/helpers/FFmpegHelper/helper.js"
+ import {calculate_start_position} from "../../../../components/omni-timeline/utils/calculate_start_position.js"
+ 
+ export class Filmstrip {
+@@ -18,7 +17,7 @@ export class Filmstrip {
+ 
+ 	#is_file_ready = false
+ 
+-	constructor(private effect: VideoEffect, private media: Media, private ffmpeg: FFmpegHelper) {
++	constructor(private effect: VideoEffect, private media: Media) {
+ 		this.#load_video_for_filmstrip()
+ 		this.#init_filmstrip()
+ 		this.#canvas.width = 150
+@@ -92,7 +91,7 @@ export class Filmstrip {
+ 	#generate_filmstrip_placeholders(frames: number) {
+ 		const new_arr = []
+ 		for(let i = 0; i <= frames - 1; i++) {
+-			new_arr.push(`${window.location.origin}/assets/loading.svg`)
++			new_arr.push("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E")
+ 		}
+ 		return new_arr
+ 	}
+@@ -160,7 +159,7 @@ export class Filmstrip {
+ 				const position = normalized_left + this.#width_of_frame * i
+ 				if(position <= this.effect_width) {
+ 					const filmstrip = this.#filmstrip_frames[this.#get_filmstrip_frame_at(effect, position, zoom)]
+-					const filmstrip_is_already_drawn = filmstrip !== `${window.location.origin}/assets/loading.svg` && filmstrip
++					const filmstrip_is_already_drawn = filmstrip !== "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" && filmstrip
+ 					if(filmstrip_is_already_drawn) {
+ 						yield {url: filmstrip, normalized_left, i: Math.floor(i)}
+ 					} else {
+diff --git a/s/context/controllers/timeline/parts/waveform.ts b/s/context/controllers/timeline/parts/waveform.ts
+index afe7b0b..56faaeb 100644
+--- a/s/context/controllers/timeline/parts/waveform.ts
++++ b/s/context/controllers/timeline/parts/waveform.ts
+@@ -1,5 +1,4 @@
+ import WaveSurfer from 'wavesurfer.js'
+-import {fetchFile} from "@ffmpeg/util/dist/esm/index.js"
+ 
+ import {Media} from '../../media/controller.js'
+ import {AudioEffect, State} from '../../../types.js'
+@@ -37,9 +36,7 @@ export class Waveform {
+ 		this.#wavesurfer.setOptions({width: calculate_effect_width(this.effect, state.zoom)})
+ 		const file = await this.media.get_file(this.effect.file_hash)!
+ 		if(file) {
+-			const uint = await fetchFile(file)
+-			const blob = new Blob([uint])
+-			const url = URL.createObjectURL(blob)
++			const url = URL.createObjectURL(file)
+ 			await this.#wavesurfer.load(url)
+ 			this.update_waveform(state)
+ 		}
+diff --git a/s/context/controllers/timeline/utils/find_place_for_new_effect.ts b/s/context/controllers/timeline/utils/find_place_for_new_effect.ts
+index e107035..fb09e6a 100644
+--- a/s/context/controllers/timeline/utils/find_place_for_new_effect.ts
++++ b/s/context/controllers/timeline/utils/find_place_for_new_effect.ts
+@@ -7,9 +7,9 @@ export function find_place_for_new_effect(effects: AnyEffect[], tracks: XTrack[]
+ 	let track = 0
+ 	for(let track_index = 0; track_index < tracks.length; track_index++) {
+ 		const track_effects = effects.filter(effect => effect.track === track_index)
+-		const track_effect = track_effects[track_effects.length - 1]
++		const track_effect = track_effects.sort((a,b) => (b.start_at_position+b.end-b.start)-(a.start_at_position+a.end-a.start))[0]
+ 		if(track_effect) {
+-			const new_closest_position = track_effect.start_at_position + track_effect.end
++			const new_closest_position = track_effect.start_at_position + track_effect.end - track_effect.start
+ 			if(closestPosition !== 0 && !closestPosition || new_closest_position < closestPosition) {
+ 				closestPosition = new_closest_position
+ 				track = track_effect.track
+diff --git a/s/context/types.ts b/s/context/types.ts
+index 4a05d05..1f6dcf9 100644
+--- a/s/context/types.ts
++++ b/s/context/types.ts
+@@ -38,6 +38,7 @@ export interface NonHistoricalState {
+ // export type XTimeline = NonHistoricalState & HistoricalState
+ 
+ export interface Effect {
++	volume?: number
+ 	id: string
+ 	start_at_position: number
+ 	duration: number
+@@ -72,7 +73,7 @@ export interface ImageEffect extends Effect {
+ 
+ export type TextEffectProps = Omit<TextEffect, keyof Effect | "kind">
+ export type FontStyle = "italic" | "bold" | "normal"
+-export type Font = "Arial" | "Lato"
++export type Font = "Arial" | "Inter Variable" | "Georgia" | "monospace"
+ export type TextAlign = "left" | "right" | "center"
+ 
+ export interface EffectRect {

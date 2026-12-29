@@ -1,12 +1,12 @@
 import UndoManager from 'undo-manager'
 
-// Store only edit parameters in each command. The source blob is immutable
-// and stored once. Rebuild both sides of the history when reopening a project.
+// Keep immutable edits and share references to unchanged files across commands.
+// Rebuild both sides of the history when reopening a project.
 export function editHistory({ initial, saved, apply, toolbar, signal, scope = document }) {
   const commands = new UndoManager()
   commands.setLimit(80)
-  const undo = toolbar.querySelector('[data-undo]')
-  const redo = toolbar.querySelector('[data-redo]')
+  const undo = toolbar.querySelector('[data-undo], [data-undo-caption]')
+  const redo = toolbar.querySelector('[data-redo], [data-redo-caption]')
   let current = initial
   let restoring = true
   function set(value) {
@@ -31,15 +31,17 @@ export function editHistory({ initial, saved, apply, toolbar, signal, scope = do
   undo.onclick = () => commands.undo()
   redo.onclick = () => commands.redo()
   scope.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey ||
+    if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey ||
         !toolbar.getClientRects().length || toolbar.closest('[inert], [hidden]') ||
-        event.target.closest?.('input,textarea,select,[contenteditable]')) return
+        event.target.closest?.('dialog') !== toolbar.closest('dialog') ||
+        event.target.closest?.('input:not([type=range], [type=checkbox]),textarea,[contenteditable]')) return
     const key = event.key.toLowerCase()
     const button = key === 'y' || (key === 'z' && event.shiftKey) ? redo : key === 'z' ? undo : null
-    if (button && !button.disabled) {
-      event.preventDefault()
-      button.click()
-    }
+    if (!button) return
+    // A caption or script shortcut belongs to that panel even at the end
+    // of its history. Don't let it fall through and undo a waveform edit.
+    if (scope !== document || !button.disabled) event.preventDefault()
+    if (!button.disabled) button.click()
   }, { signal })
   if (saved) apply(current)
   return {

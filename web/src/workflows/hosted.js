@@ -1,6 +1,6 @@
 import { html, nothing, render } from 'lit-html'
 import Dexie from 'dexie'
-import { editHistory } from '../media/history.js'
+import { editorHistory } from './edits.js'
 import { fileData } from '../console/file-data.js'
 import { db, exportJSON } from '../console/store.js'
 import { address, hostedBody, inputFields, runInput, toHosted, withFallback } from './hosted-document.js'
@@ -15,7 +15,9 @@ function parse(text) {
   try {
     const data = JSON.parse(text)
     if (data && typeof data === 'object' && !Array.isArray(data)) return data
-  } catch {}
+  } catch {
+    throw Error('The JSON could not be read. Check the quotes, commas and brackets.')
+  }
   throw Error('Review the JSON. Use an object with named fields.')
 }
 function files(output) {
@@ -27,7 +29,7 @@ function files(output) {
   return [...urls].map((url, i) => html`<a href=${url} rel="noopener noreferrer" target="_blank">Open file ${i + 1} ↗</a> `)
 }
 
-export function hosted(root, { runner, modules, snapshot }) {
+export function hosted(root, { runner, modules, snapshot, findAsset = (id) => db.assets.get(id) }) {
   const dialog = document.createElement('dialog')
   dialog.className = 'wf-versions wf-hosted'
   dialog.setAttribute('aria-label', 'Hosted workflows')
@@ -105,7 +107,7 @@ export function hosted(root, { runner, modules, snapshot }) {
     select(workflow, null, { path: workflow.user_nickname + '/' + workflow.name, shared: workflow.is_public })
   }
   async function convert(graph) {
-    const { body, inputs } = await toHosted(graph, modules.schema, (id) => db.assets.get(id))
+    const { body, inputs } = await toHosted(graph, modules.schema, findAsset)
     select(body, inputs)
     note('Review the inputs below. Pictures from the canvas stay local until you confirm a run.')
   }
@@ -141,12 +143,14 @@ export function hosted(root, { runner, modules, snapshot }) {
       note(describe(event))
       draw()
     })
-    project.lastOutput = events.findLast((e) => e.type === 'output')?.output
+    const output = events.findLast((e) => e.type === 'output')?.output
+    if (output == null) throw Error('No final result arrived. Check your provider history before trying again.')
+    project.lastOutput = output
     note('Workflow completed. Open or save the final result below.')
   }
   function update(key, value) {
     project[key] = value
-    history.capture()
+    history.record()
     draw()
   }
   function edit(key) {
@@ -180,8 +184,13 @@ export function hosted(root, { runner, modules, snapshot }) {
   function editor() {
     if (!project) return nothing
     const { remote, text, name, title, shared } = project
-    let contents, inputs
-    try { contents = parse(text); inputs = parse(project.inputs) } catch {}
+    let contents, inputs, problem
+    try {
+      contents = parse(text)
+      inputs = parse(project.inputs)
+    } catch (error) {
+      problem = (contents ? 'Run inputs' : 'Definition') + ' · ' + error.message
+    }
     const published = remote && remote.original === text
     return html`<section class="wfv-version">
       ${remote ? html`<h3>${remote.shared ? 'Public' : 'Private'} · ${remote.path}</h3>
@@ -214,13 +223,14 @@ export function hosted(root, { runner, modules, snapshot }) {
               el.value = ''
             })}></label>` : nothing}`
       })}
+      ${problem ? html`<p role="alert">${problem} Open Advanced to correct it.</p>` : nothing}
       <details><summary>Advanced · Workflow and input JSON</summary>
         <label>Definition<textarea rows="12" .value=${text} @change=${edit('text')}></textarea></label>
         <label>Run inputs<textarea rows="6" .value=${project.inputs} @change=${edit('inputs')}></textarea></label>
       </details>
-      <button @click=${action(async () => {
+      <button data-save @click=${action(async () => {
         if (!name.trim()) throw Error('Enter a short name first.')
-        await drafts.projects.put({ ...project, events })
+        await drafts.projects.put({ ...project, events, journal: history.journal() })
         saved = await drafts.projects.toCollection().primaryKeys()
         note('Saved the draft and inputs in this browser.')
       })}>Save draft</button>
@@ -234,8 +244,8 @@ export function hosted(root, { runner, modules, snapshot }) {
         <option value="private">Private</option><option value="public">Public</option>
       </select></label>
       ${ready() ? html`
-        <button @click=${action(publish)}>Create hosted copy</button>
-        ${published ? html`<button class="primary" @click=${action(run)}>Run hosted · paid</button>` : nothing}`
+        <button ?disabled=${!!problem} @click=${action(publish)}>Create hosted copy</button>
+        ${published ? html`<button class="primary" ?disabled=${!!problem} @click=${action(run)}>Run hosted · paid</button>` : nothing}`
         : html`<p>Connect a fal key above to publish this draft or run it.</p>`}
     </section>`
   }
@@ -246,7 +256,7 @@ export function hosted(root, { runner, modules, snapshot }) {
       <button data-stop-stream ?hidden=${!streaming} @click=${() => job?.abort()}>Stop watching · jobs may continue</button>
       <fieldset ?disabled=${busy}>
         ${!ready() ? html`<p>Connect a key with workflow read and write access to open or create hosted copies.</p>
-          <button @click=${() => { runner.open(true); document.querySelector('body > dialog').addEventListener('close', draw, { once: true }) }}>Connect a fal key</button>` :
+          <button @click=${() => { modules.operations.connect(); document.querySelector('body > dialog')?.addEventListener('close', draw, { once: true }) }}>Connect a fal key</button>` :
           html`<div class="wfv-save"><label>Search your workflows<input data-query></label>
             <button @click=${action(() => find())}>Search</button></div>
             ${results.map((r) => html`<button @click=${action(() => open(r.user_nickname + '/' + r.name))}>${r.title} · ${r.name}</button>`)}
@@ -270,11 +280,11 @@ export function hosted(root, { runner, modules, snapshot }) {
         ${saved.length ? html`<label>Open draft<select @change=${action(async (el) => {
           const entry = await drafts.projects.get(el.value)
           if (!entry) throw Error('This draft was removed. Choose another workflow.')
-          const { events: previous = [], ...draft } = entry
+          const { events: previous = [], journal, ...draft } = entry
           project = draft
           events = previous
           el.value = ''
-          history.reset()
+          history.reset(journal)
         })}><option value="" disabled selected>Choose a saved copy</option>${saved.map((n) => html`<option>${n}</option>`)}</select></label>` : nothing}
         <button data-undo>Undo</button><button data-redo>Redo</button>
         ${editor()}
@@ -299,11 +309,19 @@ export function hosted(root, { runner, modules, snapshot }) {
     if (busy && (e.ctrlKey || e.metaKey) && /^[yz]$/i.test(e.key)) e.preventDefault()
   })
   draw()
-  history = editHistory(dialog, () => {
-    if (!project) return
-    const { lastOutput, ...copy } = project
-    return copy
-  }, (value) => { project = { ...value, lastOutput: project.lastOutput }; draw() }, 12)
+  history = editorHistory(dialog, {
+    limit: 12,
+    read() {
+      if (!project) return
+      const { lastOutput, ...copy } = project
+      return copy
+    },
+    apply(value) {
+      project = { ...value, lastOutput: project.lastOutput }
+      draw()
+    },
+  })
+  history.reset()
   drafts.projects.toCollection().primaryKeys().then((names) => {
     saved = names
     if (dialog.isConnected && !busy) draw()

@@ -44,7 +44,7 @@ export function charts({ root, signal, note, id }, local = false) {
             html`<option value=${value} ?selected=${metric === value}>${name}</option>`)}
         </select>
         <select aria-label="Group by" @change=${e => { group = e.target.value; refresh() }}>
-          ${local ? '' : html`<option value="provider">By provider</option>`}
+          ${local ? '' : html`<option value="provider">${id === 'fleet' ? 'By runner' : 'By provider'}</option>`}
           <option value="state" ?selected=${group === 'state'}>By status</option>
           <option value="endpoint" ?selected=${group === 'endpoint'}>By endpoint</option>
         </select>

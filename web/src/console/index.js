@@ -107,13 +107,18 @@ export function createConsole(services, overrides = {}) {
     )
     const root = host.querySelector('.oc-body'),
       message = host.querySelector('.oc-message')
+    let painted = false
     function paint(template) {
-      if (!signal.aborted) render(template, root)
+      if (signal.aborted) return
+      render(template, root)
+      painted = true
     }
     function note(s) {
       if (!signal.aborted) {
-        message.textContent = s
-        message.hidden = !s
+        const target = root.querySelector('dialog[open] [data-console-message]') || message
+        message.hidden = true
+        target.textContent = s
+        target.hidden = !s
       }
     }
     const handle = (fn) => async (e) => {
@@ -122,10 +127,13 @@ export function createConsole(services, overrides = {}) {
       try {
         await fn(e)
       } catch (err) {
-        note(err.message)
+        note(err?.message || 'This action failed. Check your connection and try again.')
+        if (!painted) paint(html`<h1>${mod.label}</h1>
+          <p>This page could not load. Check your connection and browser storage, then try again.</p>
+          <button class="oc-main" @click=${() => show(view, id)}>Try again</button>`)
       }
     }
-    paint(html`<p>Loading ${mod.label}…</p>`)
+    render(html`<p>Loading ${mod.label}…</p>`, root)
     handle(() => mod.mount({ ...services, view, id, signal, root, paint, note, handle }))()
     return true
   }

@@ -2,12 +2,12 @@ import UndoManager from 'undo-manager'
 
 // Store editor inputs, never executable HTML, runner credentials or rendered media.
 // Input bursts make a single edit. A command after Undo starts a new branch.
-export function editorHistory(root, { read, apply, changed, equal = (a, b) => JSON.stringify(a) === JSON.stringify(b) }) {
+export function editorHistory(root, { read, apply, changed, limit = 60, equal = (a, b) => JSON.stringify(a) === JSON.stringify(b) }) {
   const history = new UndoManager()
-  history.setLimit(60)
+  history.setLimit(limit)
   const undo = root.querySelector('[data-undo]')
   const redo = root.querySelector('[data-redo]')
-  let current, previous, locked = false, rebuilding = false
+  let current, previous, locked = false, rebuilding = false, invalid = false
 
   function update() {
     undo.disabled = locked || !history.hasUndo()
@@ -24,6 +24,7 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
   }
   // Save the plain inputs and the active position, never the command closures.
   function journal() {
+    previous = undefined
     const commands = history.getCommands()
     if (!commands.length) return
     return {
@@ -33,9 +34,10 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
   }
   function reset(saved) {
     previous = undefined
+    invalid = false
     current = read()
     history.clear()
-    if (saved?.states?.length <= 61 && Number.isInteger(saved.index) &&
+    if (saved?.states?.length <= limit + 1 && Number.isInteger(saved.index) &&
         saved.index >= 0 && saved.index < saved.states.length &&
         equal(current, saved.states[saved.index])) {
       rebuilding = true
@@ -49,8 +51,10 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
   function restore(state) {
     if (rebuilding) return
     previous = undefined
+    invalid = false
     apply(state)
     current = read()
+    changed?.(current)
   }
   function record(field) {
     if (locked) return
@@ -60,10 +64,16 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
     } catch {
       // While typing a name or number the field may be temporarily invalid.
       // Save and Run still validate the entire snapshot.
+      invalid = true
       changed?.()
       return
     }
-    if (equal(current, next)) return
+    const wasInvalid = invalid
+    invalid = false
+    if (equal(current, next)) {
+      if (wasInvalid) changed?.(next)
+      return
+    }
     const at = performance.now()
     if (field && previous?.field === field && at - previous.at < 600) {
       previous.after = next
@@ -78,8 +88,10 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
   undo.onclick = () => history.undo()
   redo.onclick = () => history.redo()
   const document = root.ownerDocument
-  document.addEventListener('keydown', (event) => {
-    if (root.hidden || !root.getClientRects().length || document.querySelector('dialog[open]') ||
+  const dialog = root.matches?.('dialog')
+  const shortcuts = dialog ? root : document
+  shortcuts.addEventListener('keydown', (event) => {
+    if (root.hidden || !root.getClientRects().length || (!dialog && document.querySelector('dialog[open]')) ||
         event.altKey || event.isComposing || !(event.metaKey || event.ctrlKey) ||
         event.target.matches('input[type=search]')) return
     const key = event.key.toLowerCase()
@@ -91,6 +103,7 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
       : null
     if (!action) return
     event.preventDefault()
+    if (dialog && key === 's' && event.target.matches('input, textarea')) event.target.blur()
     if (!locked) action.click()
   }, true)
   return { record, reset, journal, lock(active) { locked = active; update() } }

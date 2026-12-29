@@ -1,4 +1,6 @@
 import { mediaType } from './field-controls.js'
+import { copy } from './reference-copy.js'
+import { readResult } from '../media/bridge.js'
 import { list, saveAsset, download } from '../console/store.js'
 import { html, render, nothing } from 'lit-html'
 import './attachments.css'
@@ -8,6 +10,7 @@ const read = (file) =>
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
     reader.onerror = () => reject(Error('Cannot read the file.'))
+    reader.onabort = () => reject(Error('Opening the file stopped. Choose it again.'))
     reader.readAsDataURL(file)
   })
 const types = {
@@ -63,9 +66,12 @@ export function attachField({ el, k, spec }, label) {
       if (files.some((f) => !f.size || !accept.split(',').includes(f.type)))
         throw Error('Choose a supported non-empty file.')
       host.setAttribute('aria-busy', 'true')
+      message = 'Opening files…'
+      draw()
       const media = await Promise.all(files.map(read))
       if (ticket === seq) add(media)
     } catch (e) {
+      if (ticket !== seq) return
       message = e.message
       draw()
     } finally {
@@ -95,13 +101,17 @@ export function attachField({ el, k, spec }, label) {
       host.classList.remove('over')
       const url = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')
       if (e.dataTransfer.files.length) load([...e.dataTransfer.files])
-      else if (/^https:\/\//.test(url))
+      else if (/^https:\/\//.test(url)) {
         try {
           add([url])
         } catch (err) {
           message = err.message
           draw()
         }
+      } else {
+        message = 'Drop a supported file or an HTTPS link.'
+        draw()
+      }
     }
   }
   async function library() {
@@ -185,14 +195,17 @@ export function attachField({ el, k, spec }, label) {
       host,
     )
   }
-  el.addEventListener('input', () => {
+  function refresh() {
+    // Restoring or undoing a draft replaces the field without an input event.
+    // A previous file read must never overwrite the restored value.
     seq++
     host.removeAttribute('aria-busy')
     message = ''
     draw()
-  })
+  }
+  el.addEventListener('input', refresh)
   draw()
-  return draw
+  return refresh
 }
 export function validateUpload(form, input) {
   if (form.querySelector('.attachment[aria-busy]')) throw Error('Wait for the file to finish loading.')
@@ -201,36 +214,42 @@ export function validateUpload(form, input) {
 export function resultActions(url, kind) {
   const actions = document.createElement('div')
   actions.className = 'attachment-bar'
-  let message = ''
+  const local = /^(?:blob|data):/.test(url)
+  let message = '', busy = false
   async function perform(action) {
+    if (busy) return
+    busy = true
+    message = 'Opening result…'
+    draw()
     try {
-      if (action === 'copy') {
-        await navigator.clipboard.writeText(url)
-        message = 'Copied'
+      const file = local
+        ? await (await fetch(url)).blob()
+        : await readResult(url, AbortSignal.timeout(60000))
+      if (!file.size) throw Error('The result is empty.')
+      if (action === 'download') {
+        const extension = kind === 'mesh' ? 'glb' : file.type.split(';')[0].split('/')[1]?.replace(/[^a-z0-9]/gi, '')
+        download(file, 'result.' + (extension || 'bin'))
+        message = 'Check your downloads for the result.'
       } else {
-        const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
-        if (!response.ok) throw Error('Cannot retrieve file.')
-        if (Number(response.headers.get('content-length')) > 64 * 1024 * 1024)
-          throw Error('Open the result to download this large file.')
-        const file = await response.blob()
-        if (action === 'download')
-          download(file, 'result.' + (kind==='mesh'?'glb':file.type.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'bin'))
-        else {
-          const id = await saveAsset(await read(file), 'Model result', 'Generated')
-          if (action === 'edit') location.hash = 'editor/' + id
-          message = 'Saved to Assets'
-        }
+        const id = await saveAsset(await read(file), 'Model result', 'Generated')
+        if (action === 'edit' && actions.isConnected && !actions.closest('[hidden]')) location.hash = 'editor/' + id
+        message = 'Saved to Assets'
       }
     } catch (e) {
-      message = e.message + ' Open the result directly if its host blocks downloads.'
+      message = e.message + (action === 'download'
+        ? local ? ' Reopen the result and try again.' : ' Try opening the result directly.'
+        : ' Download the original and check browser storage.')
+    } finally {
+      busy = false
+      draw()
     }
-    draw()
   }
   function draw() {
     render(
-      html`<button @click=${() => perform('copy')}>Copy URL</button
-        ><button @click=${() => perform('download')}>Download</button>
-        ${kind === 'img' ? html`<button @click=${() => perform('save')}>Save to Assets</button><button @click=${() => perform('edit')}>Edit</button>` : nothing}
+      html`${url.startsWith('blob:') ? nothing : copy(url, local ? 'Copy data URL' : 'Copy URL')}
+        <button type="button" ?disabled=${busy} @click=${() => perform('download')}>Download</button>
+        ${kind === 'img' ? html`<button type="button" ?disabled=${busy} @click=${() => perform('save')}>Save to Assets</button>
+          <button type="button" ?disabled=${busy} @click=${() => perform('edit')}>Edit</button>` : nothing}
         <span role="status">${message}</span>`,
       actions,
     )

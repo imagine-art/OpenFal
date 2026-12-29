@@ -8,38 +8,38 @@ import './hero-art.css'
 const repo = 'https://github.com/imagine-art/OpenFal'
 const docs = repo + '#quick-start'
 const products = [
-  ['Model APIs','One catalog for all your media','Find a model by task, inspect its schema and test an input in the playground.', 'Explore models', '#explore', ['Search the catalog','Compare model inputs','Copy an API request']],
-  ['Serverless','Run hosted inference','Compare deployment options and review what each provider handles before running a model.', 'Open serverless','#serverless',['Submit a request','Track its progress','Cancel pending work']],
-  ['Compute','Use your own GPU','Connect your ComfyUI installation and check memory and disk space before downloading weights.', 'Check hardware','#playground/comfyui',['Choose a checkpoint','Verify the download','Generate locally']],
+  ['Browse','Find a model for your project','Pick a task and compare what each model needs. You can browse without a key. Paid models use your own account.', 'Explore models', '#explore', ['Search by task','Compare models','Try an example']],
+  ['Share work','Use computers you trust','Connect the desktop app to see which computers can help make pictures.', 'Manage computers','#serverless',['Check availability','Distribute work','Track progress']],
+  ['This computer','Make a picture from words','Use the desktop app and ComfyUI to make pictures on your computer. You can check the download size before you start.', 'Open image maker','#playground/comfyui',['Choose a model','Describe a picture','Download the result']],
 ]
 const groups = [
   ['Image & video', /^(text-to-image|image-to-video|text-to-video)$/],
   ['Audio & voice', /audio|speech/],
   ['3D', /3d/],
   ['World models', /world|3d/],
-  ['Editing & transformation', /^(image-to-image|video-to-video)$/],
-  ['Model APIs', /./],
+  ['Editing', /^(image-to-image|video-to-video)$/],
+  ['All models', /./],
 ]
 export function mountLanding({samples,connect,models=snapshot,carousel=EmblaCarousel}) {
 const page = document.createElement('div')
-const selection = `Explore a selection of ${models.length} image, video, audio and 3D endpoints.`
+const selection = `Explore a selection of ${models.length} image, video, audio and 3D tools. The covers are illustrations.`
 page.className='fal-front'
 page.innerHTML=`
   <div class="fal-nav">
     <a class="fal-wordmark" href="#home"><img src="./logo-on-light.svg" alt="OpenFal"></a>
-    <button class="fal-menu" aria-expanded="false" aria-controls="fal-links" aria-label="Toggle navigation">■</button>
+    <button class="fal-menu" aria-expanded="false" aria-controls="fal-links" aria-label="Toggle navigation">☰</button>
     <div id="fal-links">
       <button class="fal-choose" type="button" aria-haspopup="dialog">Choose model</button>
-      <details><summary>Products</summary><div><a href="#imagineart">ImagineArt</a><a href="#explore">Model APIs</a><a href="#serverless">Serverless</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Worlds</a><a href="#training">Training</a></div></details>
+      <details><summary>Products</summary><div><a href="#imagineart">ImagineArt</a><a href="#explore">Model gallery</a><a href="#serverless">Manage computers</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Panoramas</a><a href="#training">Training</a></div></details>
       <a href="#rates">Rates</a><a href="${docs}">Docs</a><a href="#tools">Tools</a><a href="#workflows">Workflows</a>
-      <details><summary>Resources</summary><div><a href="#connectors">MCP</a><a href="#playground">Playground</a><a href="#history">History</a><a href="#estimate">Estimate costs</a><a href="#keys">API keys</a><a href="#assets">Assets</a><a href="#templates">Workflow templates</a><a href="#release-notes">Changelog</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Support</a></div></details>
+      <details><summary>Resources</summary><div><a href="#connectors">Connect an assistant</a><a href="#playground">Playground</a><a href="#history">History</a><a href="#estimate">Estimate costs</a><a href="#keys">API keys</a><a href="#assets">Saved media</a><a href="#templates">Workflow templates</a><a href="#release-notes">Changelog</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Support</a></div></details>
     </div>
-    <div class="fal-actions"><button type="button">Choose model</button><a href="#dashboard">Open console</a></div>
+    <div class="fal-actions"><button type="button" aria-haspopup="dialog">Choose model</button><a href="#dashboard">Dashboard</a></div>
   </div>
-  <section class="fal-band"><div>${[0,1].map(i=>['OpenFal','ComfyUI','ImagineArt','fal','Replicate','Hugging Face','ONNX Runtime','MediaPipe'].map(label=>'<span'+(i?' aria-hidden="true"':'')+'>'+label+'</span>').join('')).join('')}</div>
-    <p>Start in your browser, use your computer or connect a service you already pay for.</p></section>
+  <section class="fal-band"><div>${[0,1].map(i=>['Photo editing','Image creation','Short films','Text to speech','Audio editing','3D scenes'].map(label=>'<span'+(i?' aria-hidden="true"':'')+'>'+label+'</span>').join('')).join('')}</div>
+    <p>Start in this browser, install the desktop app or use a service with your own key.</p></section>
   <section class="fal-inset fal-products">
-    <h2>Where should <br>your model run?</h2>
+    <h2>How do you <br>want to start?</h2>
     <div class="fal-switch" role="group" aria-label="How to run"></div>
     <div class="fal-panel" role="region" aria-live="polite"><h3></h3><p></p><div>Use it to</div><div class="fal-uses"></div><a></a></div>
   </section>
@@ -54,8 +54,8 @@ page.innerHTML=`
   <section class="fal-inset fal-reasons">
     <h2>Choose your next step</h2>
     <div class="fal-benefits">
-      <article><h3>Compare pictures</h3><p>Send the same prompt to connected engines and inspect their output side by side.</p><a href="#sandbox">Open Sandbox</a><div class="fal-graphic">One prompt.<br>Two engines.</div></article>
-      <article><h3>Manage your models</h3><p>Choose a custom endpoint or review available options for running your model.</p><a href="#serverless">Serverless</a><div class="fal-graphic"><img src="./mark.svg" alt=""></div></article>
+      <article><h3>Compare pictures</h3><p>Try the same description with different models and compare the results side by side.</p><a href="#sandbox">Open Sandbox</a><div class="fal-graphic">One idea.<br>Two pictures.</div></article>
+      <article><h3>Manage your computers</h3><p>Check which computers are connected and see what they are working on.</p><a href="#serverless">View computers</a><div class="fal-graphic"><img src="./mark.svg" alt=""></div></article>
       <article><h3>Call a model from code</h3><p>See how to create a picture from your own app with a single request.</p><a href="${docs}">Documentation</a><div class="fal-graphic fal-example">
         <div><strong>Z-Image Turbo</strong><br>“Morning haze above an alpine lake”</div>
         <details><summary>Advanced · View command</summary>
@@ -69,21 +69,21 @@ page.innerHTML=`
   <section class="fal-inset fal-business">
     <h2>Your workspace</h2>
     <p>Find saved work, check a request or keep track of usage.</p>
-    <div class="fal-pair"><div>Explore<div class="fal-uses"><span>●　Assets</span><span>●　Endpoints</span><span>●　Usage</span></div></div><a href="#dashboard">Open dashboard ↗</a></div>
+    <div class="fal-pair"><div>Explore<div class="fal-uses"><span>●　Saved media</span><span>●　Models</span><span>●　Usage</span></div></div><a href="#dashboard">Open dashboard ↗</a></div>
     <a href="#assets"><h3>Saved media</h3><span>Reopen a picture, edit it or download a copy.</span></a>
     <a href="#usage"><h3>Recent activity</h3><span>See which requests finished and how long they took.</span></a>
     <a href="#workflows"><h3>Reusable media workflows</h3><span>Connect steps on a canvas and save a workflow to use again.</span></a>
-    <a href="#deployments"><h3>Model endpoints</h3><span>Manage how the runner connects to your deployment.</span></a>
+    <a href="#deployments"><h3>Model connections</h3><span>Set up an image model for your own apps to use.</span></a>
   </section>
   <section class="fal-inset fal-stories">
-    <div class="fal-display"><span>Built</span> <span>with</span> <span>OpenFal</span></div>
+    <div class="fal-display"><span>Try</span> <span>a</span> <span>project</span></div>
     <div class="fal-cases">
-      <a href="#playground/browser"><b>Landscape Studio</b><p>Pick a color, blend in a photo and save your mountain postcard.</p><strong>Try a preview ↗</strong></a>
+      <a href="#playground/browser/first"><b>Landscape Studio</b><p>Pick a scene, blend in a photo and save your mountain postcard.</p><strong>Make a postcard ↗</strong></a>
       <a href="#worlds"><b>Worlds</b><p>Look around a panorama and save a view as a picture.</p><strong>View panoramas ↗</strong></a>
       <a href="#agent"><b>Agent</b><p>Sketch the idea in words. Review the settings before sending a request.</p><strong>Open Agent ↗</strong></a>
     </div>
-    <div class="fal-display"><span>on your terms.</span></div>
-    <div class="fal-final"><h2>Give your first prompt a try.</h2><p>Start with a browser preview, connect a local GPU or run a hosted model with your own key.</p><a href="#dashboard">Open console</a> <a href="#playground">Open playground</a></div>
+    <div class="fal-display"><span>Pixel art</span></div>
+    <div class="fal-final"><h2>Draw a tiny red apple.</h2><p>Start with an example or describe another small object in English. Your first drawing loads a 35.6 MB model in this browser.</p><a href="#playground/sprite">Draw pixel art</a> <a href="#tools">Choose another tool</a></div>
   </section>
 `
 document.querySelector('#home').after(page)
@@ -184,7 +184,7 @@ switches('.fal-groups',groups,i=>{
     const tag=document.createElement('small')
     tag.textContent=category.replaceAll('-',' ')
     const info=document.createElement('p')
-    info.textContent='Inspect the input schema, example requests and supported settings for '+id+'.'
+    info.textContent='See what to provide and which settings you can change.'
     a.append(img,label,tag,info)
     cards.append(a)
   }

@@ -218,7 +218,7 @@ export function comparisonEngine({
         onProgress: (state, requestId) => onUpdate(requestId ? { state, requestId } : { state }),
       })
     }
-    if (item.provider === 'browser') return runner.render(input)
+    if (item.provider === 'browser') return runner.render(input, { signal })
     if (item.provider === 'deployment') {
       const { id } = await runner.control({ action: 'submit', name: item.model, input })
       onUpdate({ state: 'Waiting on this computer', localId: id })
@@ -242,7 +242,7 @@ export function comparisonEngine({
       }
       throw Error('Check your local queue before starting another run.')
     }
-    if (item.provider !== 'fal') return (await runner.generate(input)).image
+    if (item.provider !== 'fal') return (await runner.generate(input, signal)).image
     const id = await operations.submit(item.id, input)
     onUpdate({ requestId: id, state: 'Queued' })
     for (let i = 0; i < 900; i++) {

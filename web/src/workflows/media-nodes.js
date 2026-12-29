@@ -50,8 +50,8 @@ export function mediaNodes({ moduleFor, runner, engine, readRemote }) {
     })
     Object.assign(args.input, nativeSize(node))
     if (stopped()) throw Error('Stopped before submission.')
-    const url = await engine.execute(args, (p) => progress(p.requestId || p.state), stopped, context)
-    return kind.out === 'image' ? readRemote(url) : loadVideo(url, signal)
+    const url = await engine.execute(args, (p) => progress(p.requestId || p.state), stopped, { ...context, signal })
+    return kind.out === 'image' ? readRemote(url, signal) : loadVideo(url, signal)
   })
   const ltx = moduleFor(async ({ node, input, frames, stopped, progress, signal, ...context }) => {
     const images = frames.map((data) => boundedImage(data, 4))

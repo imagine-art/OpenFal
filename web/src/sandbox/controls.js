@@ -1,6 +1,6 @@
 import { html, render, nothing } from 'lit-html'
 import { compatibleFields, fieldSpec, parseField } from '../models/schema.js'
-import { cropSettings, photoTask } from './photos.js'
+import { cropSettings, photoTask, showCrops } from './photos.js'
 
 // A shared prompt and reference set can never be replaced with a hidden per-model URL.
 export const promptKeys = ['prompt', 'edit_prompt', 'instruction', 'text', 'description']
@@ -30,7 +30,7 @@ export function modelOptions(schema, values = {}) {
   return checked
 }
 const keyLabel = (key) => key.replaceAll('_', ' ').replace(/^./, (ch) => ch.toUpperCase())
-export async function settings(root, { items, schema, mode, values, apply }) {
+export async function settings(root, { items, schema, mode, photo, size, values, apply }) {
   const dialog = document.createElement('dialog')
   dialog.className = 'sb-config'
   dialog.setAttribute('aria-label', 'Model settings')
@@ -97,7 +97,7 @@ export async function settings(root, { items, schema, mode, values, apply }) {
         }
         return [item.id, modelOptions(config, opts)]
       })
-      apply(Object.fromEntries(entries))
+      apply({ ...values, ...Object.fromEntries(entries) })
       dialog.close()
     } catch (e) {
       dialog.querySelector('[role=alert]').textContent = e.message
@@ -106,11 +106,16 @@ export async function settings(root, { items, schema, mode, values, apply }) {
   render(
     html`<form @submit=${save}>
       <h2>${mode === photoTask ? 'Crop settings' : 'Model settings'}</h2>
-      <p>${mode === photoTask ? 'Adjust the crop for each look. Leave the boxes empty for a centered crop.' : 'The prompt, shape and seed are shared. Leave a setting blank to use the provider default.'}</p>
+      <p>${mode === photoTask
+        ? photo
+          ? 'Drag each frame to position the crop. Raise the zoom to crop closer.'
+          : 'Add one picture to preview each crop. Leave the boxes empty for a centered crop.'
+        : 'The prompt, shape and seed are shared. Leave a setting blank to use the provider default.'}</p>
       ${specs.map(
         ({ item, config, fields, error }) =>
           html`<fieldset>
             <legend>${item.title || item.id}</legend>
+            ${photo ? html`<div class="sb-crop"></div>` : nothing}
             ${error || (fields.length ? fields.map(([key, s]) => input(key, s, item.id, config.required?.includes(key))) : 'Uses the shared settings.')}
           </fieldset>`,
       )}
@@ -130,4 +135,14 @@ export async function settings(root, { items, schema, mode, values, apply }) {
     </form>`,
     dialog,
   )
+  if (photo) {
+    const preview = new AbortController()
+    dialog.addEventListener('close', () => preview.abort(), { once: true })
+    try {
+      await showCrops(dialog, items, photo, size, preview.signal)
+    } catch {
+      if (dialog.open) dialog.querySelector('[role=alert]').textContent =
+        'Could not load the crop previews. You can still adjust the positions below.'
+    }
+  }
 }

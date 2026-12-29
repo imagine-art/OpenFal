@@ -40,7 +40,7 @@ async function downloadLink(link) {
   document.querySelector('#providerApp').href = link.href
   link.textContent = 'Download for ' + (mac ? 'Mac' : win ? 'Windows' : 'Linux')
   document.querySelector('#openHint').textContent =
-    'Unzip the download, then open Start OpenFal. Your models connect automatically.'
+    'Unzip the download and open Start OpenFal to check your computer.'
 }
 
 export function setupChooser($, install) {
@@ -50,23 +50,33 @@ export function setupChooser($, install) {
     selected,
     manual = false,
     pending = false
-  const providers = { imagineart: 'ImagineArt', fal: 'fal', replicate: 'Replicate' }
+  const providers = { imagineart: 'ImagineArt', fal: 'fal.ai', replicate: 'Replicate' }
   let usePreference = !location.hash,
     preferred
+  function requestedService() {
+    const [route, id = $('#playground').dataset.engine] = location.hash.split('/')
+    return route === '#playground' && Object.hasOwn(providers, id) ? id : null
+  }
   function providerChoices() {
+    const current = requestedService()
+    const selectedService = current || preferred
     const hasKey = (id) => status?.providers?.includes(id)
     const keys = Object.keys(providers).filter(hasKey)
+    const needsSetup = !keys.length || (selectedService && !hasKey(selectedService))
     const choices = Object.entries(providers).sort(
       ([a], [b]) =>
+        Number(b === selectedService) - Number(a === selectedService) ||
         Number(b === 'imagineart') - Number(a === 'imagineart') ||
         Number(b === preferred) - Number(a === preferred) ||
         Number(hasKey(b) || false) - Number(hasKey(a) || false),
     )
     const guide = $('#providerGuide')
-    guide.textContent = keys.length
-      ? 'Choose a service. Running a model may incur provider fees.'
-      : 'If your download includes Start with provider, open it and paste your key in the launcher. '
-    if (!keys.length) {
+    guide.textContent = needsSetup
+      ? 'Open Start with provider in the desktop app. Choose ' +
+        (selectedService ? providers[selectedService] : 'a service') +
+        ' and enter your key in the launcher. Provider fees apply when you run a model. '
+      : 'Choose a service to make a picture. Each run may cost money. To add a key, open Start with provider in the desktop app.'
+    if (needsSetup) {
       const help = document.createElement('a')
       help.href = 'https://github.com/imagine-art/OpenFal#provider-keys'
       help.target = '_blank'
@@ -74,7 +84,7 @@ export function setupChooser($, install) {
       help.textContent = 'Setup for older downloads or source builds ↗'
       guide.append(help)
     }
-    $('#providerApp').hidden = !!status
+    $('#providerApp').hidden = !needsSetup || !!status
     $('#providerList').replaceChildren(
       ...choices.map(([id, title]) => {
         const a = document.createElement('a')
@@ -82,8 +92,9 @@ export function setupChooser($, install) {
         const label = document.createElement('span')
         label.textContent = id === 'imagineart' ? title + ' · Official' : title
         const action = document.createElement('small')
-        action.textContent = hasKey(id) ? 'Key added · Open →' : 'Explore →'
-        if (id === preferred) a.setAttribute('aria-current', 'true')
+        const open = current === id ? 'Return to playground' : hasKey(id) ? 'Open' : 'Preview'
+        action.textContent = (hasKey(id) ? 'Key added' : 'Key needed') + ' · ' + open + ' →'
+        if (id === selectedService) a.setAttribute('aria-current', 'true')
         a.append(label, action)
         return a
       }),
@@ -112,6 +123,25 @@ export function setupChooser($, install) {
       pending = false
       render()
     }
+  }
+  function setupMessage({ busy, ready, desktop, model }) {
+    if (busy) return 'Keep the app open until the download finishes.'
+    if (ready) return displayName(ready) + ' is ready. Describe a picture or start with an example.'
+    if (!status) return 'The desktop app finds an image model for your computer. To start here, try a postcard below.'
+    if (!status.comfy) {
+      return {
+        start: 'Start ComfyUI to check which model fits this computer.',
+        opening: 'Opening ComfyUI. Finish any first-time setup in its window.',
+        restart: 'Reopen OpenFal to connect the newly installed app.',
+        install: 'Get ComfyUI and choose local processing. Then reopen OpenFal.',
+      }[desktop] || 'Open ComfyUI on this computer, then check again.'
+    }
+    if (!model) return status.recommendation
+      ? 'Choose a model or get the latest app to use automatic setup.'
+      : status.reason || 'Choose a model or try a browser tool.'
+    if (status.diskGB == null) return 'Open ComfyUI Desktop and restart the app to find your models.'
+    return model.name + ' fits this computer. You have ' + status.diskGB + ' GB free.' +
+      (model.resume ? ' OpenFal will check the files already on this device.' : '')
   }
   function render() {
     options.forEach((el, i) => el.setAttribute('aria-pressed', String(i === Number(manual))))
@@ -151,26 +181,7 @@ export function setupChooser($, install) {
     $('#reviewModel').hidden = !canInstall
     $('#reviewModel').textContent = canInstall ? downloadLabel : ''
     $('#reviewModel').onclick = () => canInstall && start(r, false)
-    $('#modelSummary').textContent = ready
-      ? displayName(ready) + ' is ready on this computer.'
-      : !status
-        ? 'Open the local app to find an image model that fits your computer.'
-        : !status.comfy
-          ? {
-              start: 'Start ComfyUI to check which model fits this computer.',
-              opening: 'Opening ComfyUI. Finish any first-time setup in its window.',
-              restart: 'Reopen OpenFal to connect the newly installed app.',
-              install: 'Get ComfyUI and choose local processing. Then reopen OpenFal.',
-            }[desktop] || 'Open ComfyUI on this computer, then check again.'
-          : busy
-            ? 'Keep the app open while your model downloads.'
-            : canInstall
-              ? r.name + ' fits this computer. Download once and use it offline.'
-              : r && status.diskGB == null
-                ? 'Open ComfyUI Desktop and restart the app to find your models.'
-                : automatic(status) || !status.recommendation
-                  ? status.reason || 'Choose a model or try a browser tool.'
-                  : 'Choose a model or get the latest app to use automatic setup.'
+    $('#modelSummary').textContent = setupMessage({ busy, ready, desktop, model: r })
     $('#tryLocal').onclick = () => ready && go(ready)
     const chosen = manual && restricted.find((m) => m.id === selected?.id)
     $('#installReview').hidden = !busy && !chosen
@@ -213,6 +224,8 @@ export function setupChooser($, install) {
   }
   function select(choice) {
     manual = choice
+    if (!dialog.open) dialog.scrollTop = 0
+    if (manual && requestedService()) $('#chooseProvider').open = true
     if (!pending && !status?.installing) selected = null
     render()
   }

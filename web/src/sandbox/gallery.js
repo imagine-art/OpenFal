@@ -69,7 +69,7 @@ export async function packageGallery(round) {
       ? '<video controls src="' + name + '"></video>'
       : '<img src="' + name + '" alt="">'
     tiles.push('<figure>' + media + '<figcaption>' + caption + '</figcaption></figure>')
-    manifest.push({ name, label: tile.label, seed: tile.seed, elapsed: tile.elapsed, estimate: tile.price })
+    manifest.push({ name, model: tile.endpoint, label: tile.label, seed: tile.seed, elapsed: tile.elapsed, estimate: tile.price })
   }
   if (!tiles.length) throw Error('Wait for a result to finish before exporting.')
   files['index.html'] =

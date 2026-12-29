@@ -10,42 +10,53 @@ function liked() {
   try {
     return new Set(JSON.parse(localStorage.getItem(favoriteKey) || '[]'))
   } catch {
-    return new Set()
+    return null
   }
 }
-function count(item) {
+function library() {
+  const favorites = liked()
+  let saved
   try {
-    return copies().filter((g) => g.name.startsWith(item.name + ' · Copy ')).length
+    saved = copies()
+    if (saved.some((entry) => typeof entry?.name !== 'string')) saved = null
   } catch {
-    return 0
+    saved = null
+  }
+  return {
+    favorites,
+    count: (item) => saved?.filter((g) => g.name.startsWith(item.name + ' · Copy ')).length ?? '—',
+    warning: !favorites || !saved
+      ? html`<p role="alert">Allow browser storage to see saved favorites and copy counts. You can still open a template.</p>`
+      : nothing,
   }
 }
-const card = (item) =>
+const card = (item, { favorites, count }) =>
   html`<article class="tp-card">
     <img alt="" src=${'./studio-art/' + item.art + '.jpg'} />
     <div>
       <a href=${'#templates/' + item.id}>${item.name}</a>
       <p>${item.summary}</p>
       <small
-        >${liked().has(item.id) ? '♥ Saved' : '♡'}　⑂
+        >${favorites?.has(item.id) ? '♥ Saved' : '♡'}　⑂
         ${count(item)}　·　${item.paid ? 'Paid provider' : item.category}</small
       >
     </div>
   </article>`
-const grid = (items) => html`<div class="tp-grid">${items.map(card)}</div>`
+const grid = (items, state) => html`<div class="tp-grid">${items.map((item) => card(item, state))}</div>`
 function directory(root) {
   let text = '',
     model = '',
     category = '',
     more = false
   const models = [...new Set(starters.flatMap((t) => t.models))].sort()
-  const matched = (item) =>
+  const matched = (item, favorites) =>
     [item.name, item.summary, ...item.models].join(' ').toLowerCase().includes(text.trim().toLowerCase()) &&
     (!model || item.models.includes(model)) &&
-    (!category || (category === 'Saved' ? liked().has(item.id) : item.category === category))
+    (!category || (category === 'Saved' ? favorites?.has(item.id) : item.category === category))
   function show() {
+    const state = library()
     const filtered = !!(text || model || category)
-    const items = starters.filter(matched)
+    const items = starters.filter((item) => matched(item, state.favorites))
     render(
       html`<div class="tp-top">
           <div>
@@ -56,6 +67,7 @@ function directory(root) {
           <a class="tp-btn tp-primary" href="#workflows">My workflows</a>
         </div>
         <div class="tp-directory">
+          ${state.warning}
           <div class="tp-search">
             <input
               type="search"
@@ -105,7 +117,7 @@ function directory(root) {
                       Clear filters
                     </button>
                   </div>
-                  ${items.length ? grid(items) : html`<p>Try a different search or clear the filters.</p>`}
+                  ${items.length ? grid(items, state) : html`<p>Try a different search or clear the filters.</p>`}
                 </section>`
               : html`<section>
                     <div class="tp-line">
@@ -121,11 +133,11 @@ function directory(root) {
                         ${more ? 'Show fewer' : 'More ›'}
                       </button>
                     </div>
-                    ${grid(items.slice(0, more ? 6 : 3))}
+                    ${grid(items.slice(0, more ? 6 : 3), state)}
                   </section>
                   <section>
                     <div class="tp-line"><h2>Explore more</h2></div>
-                    ${grid(items.slice(more ? 6 : 3))}
+                    ${grid(items.slice(more ? 6 : 3), state)}
                   </section>`
           }
         </div>`,
@@ -148,6 +160,10 @@ function details(root, item) {
   }
   function toggle() {
     const selected = liked()
+    if (!selected) {
+      msg = 'Unable to read favorites. Check browser storage and try again.'
+      return show()
+    }
     if (selected.has(item.id)) selected.delete(item.id)
     else selected.add(item.id)
     try {
@@ -159,7 +175,8 @@ function details(root, item) {
     show()
   }
   function show() {
-    const selected = liked().has(item.id)
+    const state = library()
+    const selected = !!state.favorites?.has(item.id)
     render(
       html`<div class="tp-top">
           <div>
@@ -172,9 +189,9 @@ function details(root, item) {
               ${selected ? '♥ Saved' : '♡ Save'}
             </button>
             <button class="tp-btn" data-clone title="Copies in this browser" @click=${() => open(item.graph)}>
-              Clone　${count(item)}
+              Clone　${state.count(item)}
             </button>
-            ${msg ? html`<small role="alert">${msg}</small>` : nothing}
+            ${msg ? html`<small role="alert">${msg}</small>` : state.warning}
           </div>
         </div>
         <div class="tp-content">
@@ -201,7 +218,7 @@ function details(root, item) {
             <h3>More templates</h3>
             <a class="tp-btn" href="#templates">See all</a>
           </div>
-          ${grid(other)}
+          ${grid(other, state)}
         </section>`,
       root,
     )

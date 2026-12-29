@@ -1,4 +1,5 @@
 import { rate } from './rate.js'
+import { openProviderSetup } from './fal.js'
 import { isArtwork } from './art.js'
 import { html, render, nothing } from 'lit-html'
 import { validPrice } from '../sandbox/engine.js'
@@ -73,7 +74,7 @@ export function addOverview({ endpoint, model, all, right, fields, draft, open }
       html`
         <div class="pg-row">
           ${['Overview', 'Inputs', 'Outputs'].map((label) => html`<button aria-pressed=${label === tab} @click=${() => show(label)}>${label}</button>`)}
-          <a href=${route(endpoint) + '/examples'}>Browse sample runs ↗</a>
+          <a href=${route(endpoint) + '/examples'}>Browse example inputs ↗</a>
         </div>
         ${
           tab === 'Overview'
@@ -82,7 +83,10 @@ export function addOverview({ endpoint, model, all, right, fields, draft, open }
                     ? html`<div class="pg-related">
                         ${similar.map(
                           (m) =>
-                            html` <button title=${m.id} @click=${() => open(m.id, draft())}>
+                            html` <button title=${m.id} @click=${() => {
+                              const input = draft()
+                              if (input) open(m.id, input)
+                            }}>
                               ${image(m.image)}<strong>${m.title || m.id}</strong>
                             </button>`,
                         )}
@@ -115,14 +119,15 @@ export function addEstimate({ runner, endpoint, form, getInput }) {
   const update = () =>
     render(
       html`<a href="#rates">Compare rates</a>
-        <span aria-live="polite">${message || rate(endpoint) || 'Provider fees apply.'}</span>
+        <span aria-live="polite">${message || rate(endpoint) || 'Provider fees apply.'}
+          ${!message ? 'Estimates require your fal key.' : nothing}</span>
         <button type="button" ?disabled=${pending} @click=${quote}>
           ${pending ? 'Checking…' : 'Estimate cost'}
         </button>`,
       box,
     )
   async function quote() {
-    if (!runner?.status?.providers?.includes('fal')) return runner?.open()
+    if (!runner?.status?.providers?.includes('fal')) return openProviderSetup(runner)
     const ticket = ++version
     try {
       const input = getInput()

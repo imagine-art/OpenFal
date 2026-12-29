@@ -29,6 +29,8 @@
   flex-direction: column;
 }
 #worlds .wo-nav {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: start;
   gap: 10px;
@@ -41,8 +43,39 @@
   border-radius: 4px;
   display: flex;
 }
-#worlds .wo-nav a {
+#worlds .wo-nav :is(a, summary) {
   padding: 8px 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#worlds .wo-nav .wo-menu {
+  display: none;
+}
+#worlds .wo-nav details {
+  position: relative;
+}
+#worlds .wo-nav summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 3px;
+}
+#worlds .wo-nav summary::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#worlds .wo-nav details div {
+  top: calc(100% + 5px);
+  left: 0;
+  width: max-content;
+  padding: 5px;
+  border-radius: 4px;
+}
+#worlds .wo-nav details a {
+  justify-content: start;
 }
 #worlds .wo-nav .wo-logo {
   padding: 10px;
@@ -51,22 +84,26 @@
   width: 120px;
   display: block;
 }
-#worlds .wo-nav div:last-child {
+#worlds .wo-actions {
   margin-left: auto;
   padding: 5px;
   gap: 6px;
 }
-#worlds .wo-nav div:last-child a {
+#worlds .wo-actions a {
   background: #e6ede9;
   padding-inline: 26px;
 }
-#worlds .wo-nav div:last-child a:last-child {
+#worlds .wo-actions a:last-child {
   background: black;
   color: white;
 }
 #worlds .wo-nav a:hover,
-#worlds .wo-controls button:hover,
-#worlds button[aria-pressed='true'] {
+#worlds .wo-nav .wo-actions a:hover,
+#worlds .wo-nav summary:hover,
+#worlds .wo-nav details[open] summary,
+#worlds .wo-nav .wo-menu[aria-expanded='true'],
+#worlds .wo-studio .wo-controls button:enabled:hover,
+#worlds .wo-studio button[aria-pressed='true'] {
   background: #b4ff01;
   color: black;
 }
@@ -85,6 +122,12 @@
 }
 #worlds .wo-orbs button:hover {
   transform: scale(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  #worlds .wo-orbs button {
+    transition: none;
+    transform: none;
+  }
 }
 #worlds .wo-orbs canvas {
   width: 100%;
@@ -106,7 +149,7 @@
   justify-content: space-between;
   align-items: flex-end;
   gap: 10px;
-  font-size: clamp(16px, 1.8vw, 36px);
+  font-size: clamp(16px, 1.916vw, 36px);
   letter-spacing: -0.05em;
 }
 #worlds .wo-bottom > * {
@@ -115,12 +158,16 @@
   font: inherit;
   color: black;
   font-weight: 500;
-  line-height: 1.22;
+  line-height: 1.125;
 }
 #worlds .wo-bottom button {
   background: #a4f1ff;
   border-radius: 0;
+  min-width: 15.28vw;
   white-space: nowrap;
+}
+#worlds .wo-bottom button:hover {
+  background: #74e5fc;
 }
 #worlds .wo-studio {
   padding: 24px clamp(14px, 3vw, 54px) 56px;
@@ -142,11 +189,17 @@
 #worlds .wo-studio :is(button, select, .wo-upload) {
   background: white;
   padding: 10px 15px;
+  margin: 0;
   max-width: min(250px, 100%);
   font-size: 14px;
   font-weight: 550;
   line-height: 1.5;
   height: auto;
+}
+#worlds .wo-studio [data-back] {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 #worlds .wo-upload {
   position: relative;
@@ -156,6 +209,7 @@
   opacity: 0;
   position: absolute;
   inset: 0;
+  margin: 0;
   width: 100%;
   height: 100%;
   cursor: pointer;
@@ -165,6 +219,9 @@
 }
 #worlds .wo-screen {
   position: relative;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   margin: 20px 0;
   height: clamp(330px, 62svh, 850px);
   background: #121212;
@@ -182,6 +239,10 @@
 }
 #worlds .wo-screen canvas:active {
   cursor: grabbing;
+}
+#worlds .wo-screen canvas:focus-visible {
+  outline: 3px solid #a4f1ff;
+  outline-offset: -3px;
 }
 #worlds .wo-screen output {
   position: absolute;
@@ -210,18 +271,21 @@
   width: 120px;
   accent-color: black;
   padding: 0;
+  margin: 0;
+  cursor: pointer;
 }
 #worlds .wo-studio [data-save] {
   color: #fff;
   background: #111;
 }
 #worlds .wo-studio [data-download],
-#worlds .wo-upload {
+#worlds .wo-studio .wo-upload {
   background: #9eefff;
   color: black;
 }
-#worlds .wo-studio [role='status'] {
+#worlds .wo-studio [data-message] {
   margin: 14px 0;
+  overflow-wrap: anywhere;
 }
 #worlds .wo-studio footer {
   border-top: 1px solid #ccc;
@@ -232,24 +296,69 @@
 #worlds footer a {
   text-decoration: underline;
   text-underline-offset: 3px;
+  min-height: 36px;
+  padding-block: 8px;
+}
+@media (max-width: 1000px) {
+  #worlds .wo-nav :is(a, summary) {
+    padding-inline: 12px;
+  }
 }
 @media (max-width: 900px) {
-  #worlds .wo-nav div:first-of-type {
+  #worlds .wo-nav .wo-menu {
+    display: block;
+    font-size: 13px;
+    min-height: 44px;
+    padding: 0 9px;
+  }
+  #worlds .wo-nav #wo-links {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: min(100%, 300px);
+    max-height: min(65svh, 480px);
+    overflow: auto;
+    flex-direction: column;
+    padding: 6px;
+    box-shadow: 0 6px 24px #0002;
+  }
+  #worlds .wo-menu[aria-expanded='false'] + #wo-links {
     display: none;
+  }
+  #worlds .wo-nav details {
+    display: block;
+  }
+  #worlds .wo-nav details div {
+    position: static;
+    width: auto;
+    box-shadow: none;
+  }
+  #worlds #wo-links :is(a, summary) {
+    min-height: 44px;
+    justify-content: start;
+    font-size: 14px;
   }
   #worlds .wo-nav .wo-logo img {
     width: 84px;
   }
-  #worlds .wo-nav div:last-child a {
+  #worlds .wo-nav {
+    order: 1;
+    align-items: center;
+    gap: 6px;
+    padding-top: 0;
+  }
+  #worlds .wo-actions a {
     padding-inline: 10px;
+    font-size: 12px;
   }
   #worlds .wo-hero {
     justify-content: space-between;
   }
   #worlds .wo-orbs {
     margin: 0;
-    flex-wrap: wrap;
-    justify-content: space-around;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
   }
   #worlds .wo-orbs button {
     width: min(38vw, 20svh);
@@ -259,39 +368,39 @@
     align-items: start;
     flex-direction: column;
   }
+  #worlds .wo-bottom > * {
+    line-height: 1.25;
+  }
   #worlds .wo-bottom button {
     align-self: end;
   }
   #worlds .wo-bar h2 {
-    width: 100%;
-    margin: 0 0 10px;
+    flex: 1 0 54%;
+  }
+  #worlds .wo-bar [data-back] {
+    padding-inline: 4px;
   }
   #worlds .wo-controls label {
     width: 100%;
-    order: 5;
   }
-}
-
-#worlds .wo-controls button:disabled {
-  cursor: default;
-  opacity: 0.45;
 }
 #worlds .wo-screen[aria-busy="true"] canvas {
   opacity: 0.55;
 }
-#worlds .wo-studio footer a {
-  min-height: 36px;
-  padding-block: 8px;
-}
 @media (max-width: 540px) {
-  #worlds .wo-nav div:last-child { gap: 2px; }
-  #worlds .wo-nav div:last-child a { padding-inline: 6px; }
-  #worlds .wo-controls button { flex: 1 1 auto; }
+  #worlds .wo-actions { gap: 2px; }
+  #worlds .wo-actions a { padding-inline: clamp(5px, 2vw, 10px); }
+  #worlds .wo-controls button { flex: 1 1 auto; padding-inline: 8px; max-width: 100%; }
+  #worlds .wo-controls [data-mesh] { flex-basis: 100%; }
   #worlds .wo-bar :is(.wo-upload, select) { width: 100%; max-width: 100%; }
   #worlds .wo-controls input { flex: 1; }
   #worlds .wo-controls label { margin-block: 6px; }
   #worlds .wo-screen { height: clamp(220px, 42svh, 450px); margin: 12px 0; }
   #worlds .wo-screen:fullscreen { height: 100%; margin: 0; }
+}
+@media (max-width: 370px) {
+  #worlds .wo-nav .wo-logo img { width: 60px; }
+  #worlds .wo-actions a { padding-inline: 4px; }
 }
 #worlds .wo-create {
   margin: 12px 0;
@@ -304,6 +413,18 @@
   cursor: pointer;
   font-weight: 550;
 }
+#worlds .wo-create p {
+  overflow-wrap: anywhere;
+}
+#worlds .wo-create p:not(:empty) {
+  margin-top: 10px;
+}
+#worlds .wo-create > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
 #worlds .wo-create label,
 #worlds .wo-create textarea {
   display: block;
@@ -315,14 +436,19 @@
 }
 #worlds .wo-create input {
   width: auto;
+  margin: 0;
 }
 #worlds .wo-create button {
   background: #151515;
   color: white;
 }
 #worlds .wo-create a {
-  padding: 10px;
   text-decoration: underline;
+  text-underline-offset: 3px;
+  color: black;
+}
+#worlds .wo-create div a {
+  padding: 10px;
 }
 #worlds .wo-studio button:disabled {
   opacity: 0.5;
