@@ -52,7 +52,30 @@ async function submit(remote: Remote, body: string): Promise<Job> {
   }
 }
 
-async function runRemotely(remote: Remote, model: Model, remoteId: string, input: Input, ctx: RunContext, pollMs: number) {
+/** The render is already done, so a passing network failure must not throw it away. */
+async function download(remote: Remote, file: OutputFile, signal: AbortSignal, delaysMs: number[]): Promise<Buffer> {
+  for (let attempt = 0; ; attempt += 1) {
+    const delay = delaysMs[attempt];
+    let status: number;
+    try {
+      const response = await request(remote, file.url, { signal }, 600_000);
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
+      await response.body?.cancel();
+      status = response.status;
+    } catch (error) {
+      if (signal.aborted || delay === undefined) throw error;
+      await sleep(delay, undefined, { signal });
+      continue;
+    }
+    // Another try will not change a refusal or a missing file.
+    if (delay === undefined || (status < 500 && status !== 429)) {
+      throw new Error(`${remote.name}: could not download ${file.name} (status ${status})`);
+    }
+    await sleep(delay, undefined, { signal });
+  }
+}
+
+async function runRemotely(remote: Remote, model: Model, remoteId: string, input: Input, ctx: RunContext, pollMs: number, retryDelaysMs: number[]) {
   // Files held here have to travel with the job.
   const forwarded = Object.fromEntries(
     Object.entries(input).map(([name, value]) =>
@@ -86,15 +109,13 @@ async function runRemotely(remote: Remote, model: Model, remoteId: string, input
   const files: OutputFile[] = [];
   for (const file of job.output?.files ?? []) {
     if (!/^\/files\/[^/?#]+\/[^/?#]+$/.test(file.url)) throw new Error(`${remote.name} returned an unexpected file link`);
-    const response = await request(remote, file.url, { signal: ctx.signal }, 600_000);
-    if (!response.ok) throw new Error(`${remote.name}: could not download ${file.name} (status ${response.status})`);
-    files.push(ctx.saveFile(file.name, Buffer.from(await response.arrayBuffer())));
+    files.push(ctx.saveFile(file.name, await download(remote, file, ctx.signal, retryDelaysMs)));
   }
   return files.length ? { ...job.output, files } : { ...job.output };
 }
 
 /** Add another OpenFal server's models, listed as <name>.<model>. */
-export function remoteWorkers({ pollMs = 500, retryMs = 15_000 } = {}): Module {
+export function remoteWorkers({ pollMs = 500, retryMs = 15_000, downloadDelaysMs = [1000, 5000, 15_000] } = {}): Module {
   const closing = new AbortController();
 
   async function connect(app: App, remote: Remote): Promise<void> {
@@ -106,7 +127,7 @@ export function remoteWorkers({ pollMs = 500, retryMs = 15_000 } = {}): Module {
         ...listed,
         id,
         title: `${listed.title} (on ${remote.name})`,
-        run: (input, ctx) => runRemotely(remote, model, listed.id, input, ctx, pollMs),
+        run: (input, ctx) => runRemotely(remote, model, listed.id, input, ctx, pollMs, downloadDelaysMs),
       };
       app.addModel(model);
     }
