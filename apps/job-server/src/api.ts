@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HttpError } from './errors.ts';
 import { contentType } from './files.ts';
 import { json, readJson } from './http.ts';
+import { openApiDocument } from './openapi.ts';
 import type { Job, Route } from './types.ts';
 
 /** Long data: URLs are shortened so job listings stay readable. */
@@ -58,6 +59,11 @@ function serveFile(req: IncomingMessage, res: ServerResponse, path: string): voi
 }
 
 export const coreRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: '/openapi.json',
+    handler: (_req, res) => json(res, 200, openApiDocument),
+  },
   {
     method: 'GET',
     path: '/v1/models',

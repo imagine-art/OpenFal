@@ -17,6 +17,8 @@ curl -s -X POST http://127.0.0.1:4000/v1/jobs \
 curl -s http://127.0.0.1:4000/v1/jobs
 ```
 
+The versioned OpenAPI 3.1 contract is available at [`/openapi.json`](http://127.0.0.1:4000/openapi.json). It documents the core models, jobs, cancellation and result-file API, the optional Bearer access-key authentication, login form and common error responses. Batch submission and event streams are not part of the current main branch and are not included in this contract.
+
 | Request | What it does |
 | --- | --- |
 | `GET /v1/models` | List models and their inputs. |
