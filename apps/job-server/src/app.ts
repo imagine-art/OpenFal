@@ -18,6 +18,7 @@ export interface AppOptions {
   host?: string;
   port?: number;
   concurrency?: number;
+  eventRetention?: number;
 }
 
 export interface App {
@@ -95,7 +96,13 @@ export async function startApp(options: AppOptions): Promise<RunningApp> {
   const host = options.host ?? '127.0.0.1';
   const models = new Map<string, Model>();
   const files = new FileStore(join(dataDir, 'files'));
-  const jobs = new JobQueue({ models, files, workDir: join(dataDir, 'work'), concurrency: options.concurrency ?? 1 });
+  const jobs = new JobQueue({
+    models,
+    files,
+    workDir: join(dataDir, 'work'),
+    concurrency: options.concurrency ?? 1,
+    eventRetention: options.eventRetention,
+  });
   const app: App = {
     env: options.env ?? process.env,
     dataDir,

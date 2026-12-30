@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HttpError } from './errors.ts';
 import { contentType } from './files.ts';
 import { json, readJson } from './http.ts';
-import type { Job, Route } from './types.ts';
+import type { Job, JobEvent, Route } from './types.ts';
 
 /** Long data: URLs are shortened so job listings stay readable. */
 export function publicJob(job: Job): Job {
@@ -57,6 +57,77 @@ function serveFile(req: IncomingMessage, res: ServerResponse, path: string): voi
   else createReadStream(path, { start, end }).pipe(res);
 }
 
+const MAX_PENDING_EVENTS = 100;
+
+function cursorFrom(req: IncomingMessage, url: URL): number | undefined {
+  const header = req.headers['last-event-id'];
+  const raw = url.searchParams.get('cursor') ?? url.searchParams.get('after') ?? (Array.isArray(header) ? header[0] : header);
+  if (raw === null || raw === undefined || raw === '') return undefined;
+  if (!/^\d+$/.test(raw)) throw new HttpError(400, 'The event cursor must be a non-negative integer');
+  const cursor = Number(raw);
+  if (!Number.isSafeInteger(cursor)) throw new HttpError(400, 'The event cursor is too large');
+  return cursor;
+}
+
+function streamJobs(req: IncomingMessage, res: ServerResponse, app: { jobs: { onEvent(after: number | undefined, listener: (event: JobEvent) => void): () => void; eventWindow(): { oldest: number; newest: number } } }, url: URL): void {
+  const after = cursorFrom(req, url);
+  res.writeHead(200, {
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-store',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no',
+  });
+  res.write(': openfal job events\n\n');
+  let stopped = false;
+  let blocked = false;
+  let pending: string[] = [];
+  let unsubscribe = () => {};
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    pending = [];
+    unsubscribe();
+  };
+  const closeSlowClient = () => {
+    stop();
+    res.destroy();
+  };
+  const flush = () => {
+    blocked = false;
+    while (!stopped && pending.length) {
+      if (!res.write(pending.shift()!)) {
+        blocked = true;
+        res.once('drain', flush);
+        return;
+      }
+    }
+  };
+  const writePayload = (payload: string) => {
+    if (blocked || pending.length) {
+      if (pending.length >= MAX_PENDING_EVENTS) return closeSlowClient();
+      pending.push(payload);
+      return;
+    }
+    if (!res.write(payload)) {
+      blocked = true;
+      res.once('drain', flush);
+    }
+  };
+  const send = (event: JobEvent) => {
+    if (stopped) return;
+    writePayload(`id: ${event.cursor}\nevent: job\ndata: ${JSON.stringify(event.job)}\n\n`);
+  };
+  const window = app.jobs.eventWindow();
+  if (after !== undefined && after < window.oldest - 1) {
+    writePayload(`id: ${window.oldest - 1}\nevent: reset\ndata: ${JSON.stringify({ reason: 'retention', cursor: window.oldest - 1 })}\n\n`);
+  }
+  unsubscribe = app.jobs.onEvent(after !== undefined && after < window.oldest - 1 ? window.oldest - 1 : after, send);
+  const cleanup = () => stop();
+  req.once('close', cleanup);
+  res.once('close', cleanup);
+  res.once('error', cleanup);
+}
+
 export const coreRoutes: Route[] = [
   {
     method: 'GET',
@@ -88,6 +159,11 @@ export const coreRoutes: Route[] = [
   },
   {
     method: 'GET',
+    path: '/v1/jobs/events',
+    handler: (req, res, { app, url }) => streamJobs(req, res, app, url),
+  },
+  {
+    method: 'GET',
     path: '/v1/jobs/:id',
     handler: (_req, res, { app, params }) => {
       const job = app.jobs.get(params.id!);
@@ -112,5 +188,5 @@ export const indexRoute: Route = {
   method: 'GET',
   path: '/',
   handler: (_req, res) =>
-    json(res, 200, { name: 'OpenFal', endpoints: ['GET /v1/models', 'POST /v1/jobs', 'GET /v1/jobs', 'GET /v1/jobs/:id', 'POST /v1/jobs/:id/cancel'] }),
+    json(res, 200, { name: 'OpenFal', endpoints: ['GET /v1/models', 'POST /v1/jobs', 'GET /v1/jobs', 'GET /v1/jobs/events', 'GET /v1/jobs/:id', 'POST /v1/jobs/:id/cancel'] }),
 };

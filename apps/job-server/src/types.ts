@@ -61,6 +61,14 @@ export interface Job {
   requestKey?: string;
 }
 
+/** A replayable event deliberately omits request inputs and idempotency keys. */
+export type PublicJobEventJob = Omit<Job, 'input' | 'requestKey'>;
+
+export interface JobEvent {
+  cursor: number;
+  job: PublicJobEventJob;
+}
+
 export interface RouteContext {
   url: URL;
   params: Record<string, string>;

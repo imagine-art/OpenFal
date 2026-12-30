@@ -4,16 +4,19 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { HttpError } from './errors.ts';
 import type { FileStore } from './files.ts';
-import type { Input, Job, Model, RunContext } from './types.ts';
+import type { Input, Job, JobEvent, Model, PublicJobEventJob, RunContext } from './types.ts';
 import { validateInput } from './validate.ts';
 
 export type JobListener = (job: Job) => void;
+export type JobEventListener = (event: JobEvent) => void;
 
 export interface QueueOptions {
   models: Map<string, Model>;
   files: FileStore;
   workDir: string;
   concurrency: number;
+  /** Number of status-change events kept for reconnecting clients. */
+  eventRetention?: number;
 }
 
 /** An in-process job queue. Jobs run in the order they were submitted. */
@@ -23,6 +26,9 @@ export class JobQueue {
   #waiting: string[] = [];
   #running = new Map<string, AbortController>();
   #listeners: JobListener[] = [];
+  #eventListeners = new Set<JobEventListener>();
+  #events: JobEvent[] = [];
+  #nextCursor = 1;
   #started = false;
   #stopped = false;
   #options: QueueOptions;
@@ -34,6 +40,30 @@ export class JobQueue {
   /** Called with a job every time its status changes. */
   onChange(listener: JobListener): void {
     this.#listeners.push(listener);
+  }
+
+  /**
+   * Replay events after a cursor, then listen for new events. The replay and
+   * subscription happen synchronously, so an event cannot fall between them.
+   */
+  onEvent(after: number | undefined, listener: JobEventListener): () => void {
+    const cursor = after ?? 0;
+    if (after !== undefined) {
+      for (const event of this.#events) {
+        if (event.cursor > cursor) listener(event);
+      }
+    }
+    this.#eventListeners.add(listener);
+    return () => this.#eventListeners.delete(listener);
+  }
+
+  /** The oldest retained cursor, or the next cursor when the log is empty. */
+  eventWindow(): { oldest: number; newest: number } {
+    return { oldest: this.#events[0]?.cursor ?? this.#nextCursor, newest: this.#nextCursor - 1 };
+  }
+
+  eventSubscribers(): number {
+    return this.#eventListeners.size;
   }
 
   get(id: string): Job | undefined {
@@ -107,6 +137,18 @@ export class JobQueue {
   }
 
   #emit(job: Job): void {
+    const { input: _input, requestKey: _requestKey, ...safeJob } = job;
+    const event: JobEvent = { cursor: this.#nextCursor++, job: safeJob as PublicJobEventJob };
+    this.#events.push(event);
+    const retention = this.#options.eventRetention ?? 1000;
+    while (this.#events.length > Math.max(1, retention)) this.#events.shift();
+    for (const listener of this.#eventListeners) {
+      try {
+        listener(event);
+      } catch (error) {
+        console.error('Job event listener failed:', error);
+      }
+    }
     for (const listener of this.#listeners) {
       try {
         listener(job);

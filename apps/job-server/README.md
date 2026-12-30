@@ -22,7 +22,35 @@ curl -s http://127.0.0.1:4000/v1/jobs
 | `GET /v1/models` | List models and their inputs. |
 | `POST /v1/jobs` | Submit `{model, input}`. Repeating an `Idempotency-Key` returns the first job. |
 | `GET /v1/jobs`, `GET /v1/jobs/:id` | Read job status, result files and errors. |
+| `GET /v1/jobs/events` | Authenticated Server-Sent Events stream of job status changes. |
 | `POST /v1/jobs/:id/cancel` | Cancel a queued or running job. |
+
+### Live job events
+
+`GET /v1/jobs/events` keeps an HTTP connection open and emits one `job` event
+for every queued, running, succeeded, failed or cancelled status change. The
+event ID is a server-local, increasing replay cursor. Reconnect with either
+`Last-Event-ID: <cursor>` or `?cursor=<cursor>`; only events after that cursor
+are sent. `?after=<cursor>` is accepted as an alias.
+
+```text
+id: 42
+event: job
+data: {"id":"…","model":"test-card","status":"succeeded","createdAt":"…","finishedAt":"…","output":{…}}
+```
+
+Event data intentionally excludes the job's `input` and `requestKey`. Result
+metadata and errors are included as they are in the polling endpoint. Cursors
+are kept in a bounded in-memory window (1,000 status changes by default), so a
+cursor older than the window receives a `reset` event followed by the retained
+events. The reset event's cursor is the last cursor before the retained window.
+Clients should use that cursor when reconnecting. A client that cannot consume
+the stream is disconnected after its bounded pending buffer fills; it can
+reconnect using its last received event ID.
+
+The endpoint uses the same access-key guard and localhost origin/Host checks as
+the other API routes. Polling `GET /v1/jobs/:id` and completion webhooks remain
+available for clients that do not use SSE.
 
 ## What is included
 
