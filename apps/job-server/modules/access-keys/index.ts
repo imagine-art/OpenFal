@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HttpError } from '../../src/errors.ts';
 import { json, readBody } from '../../src/http.ts';
+import { setPrincipal } from '../../src/auth.ts';
 import type { Module, Route } from '../../src/types.ts';
 
 const COOKIE = 'openfal_session';
@@ -26,19 +27,25 @@ function page(res: ServerResponse, status: number, message: string): void {
  * programs, or a signed-in cookie for browsers.
  */
 export function accessKeys(): Module {
-  let keys: Buffer[] = [];
+  let keys: { name: string; digest: Buffer }[] = [];
   // Cookies hold an HMAC of the key, never the key. A restart signs everyone out.
   const secret = randomBytes(32);
-  let sessions: Buffer[] = [];
+  let sessions: { name: string; digest: Buffer }[] = [];
 
-  const matches = (value: string, list: Buffer[]) => list.map((item) => timingSafeEqual(item, digest(value))).includes(true);
+  const matches = (value: string, list: { name: string; digest: Buffer }[]) => list.find((item) => timingSafeEqual(item.digest, digest(value)))?.name;
   const sessionFor = (key: string) => createHmac('sha256', secret).update(key).digest('hex');
 
   function allowed(req: IncomingMessage): boolean {
     const bearer = /^Bearer (.+)$/i.exec(req.headers.authorization ?? '')?.[1];
-    if (bearer && matches(bearer, keys)) return true;
+    const bearerName = bearer && matches(bearer, keys);
+    if (bearerName) {
+      setPrincipal(req, bearerName);
+      return true;
+    }
     const cookie = new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]+)`).exec(req.headers.cookie ?? '')?.[1];
-    return Boolean(cookie && matches(cookie, sessions));
+    const cookieName = cookie && matches(cookie, sessions);
+    if (cookieName) setPrincipal(req, cookieName);
+    return Boolean(cookieName);
   }
 
   const routes: Route[] = [
@@ -49,7 +56,8 @@ export function accessKeys(): Module {
       handler: async (req, res) => {
         const key = new URLSearchParams((await readBody(req, 4096)).toString('utf8')).get('key') ?? '';
         if (!keys.length) throw new HttpError(404, 'Access keys are not enabled');
-        if (!matches(key, keys)) return page(res, 401, 'That key is not valid.');
+        const name = matches(key, keys);
+        if (!name) return page(res, 401, 'That key is not valid.');
         const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
         res.writeHead(303, { location: '/', 'set-cookie': `${COOKIE}=${sessionFor(key)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${secure}` });
         res.end();
@@ -61,13 +69,21 @@ export function accessKeys(): Module {
     id: 'access-keys',
     routes,
     init(app) {
-      const list = (app.env.OPENFAL_API_KEYS ?? '').split(',').map((key) => key.trim()).filter(Boolean);
+      const configured = app.env.OPENFAL_API_KEYS ?? '';
+      const list = configured.trim().startsWith('{') ? [configured.trim()] : configured.split(',').map((key) => key.trim()).filter(Boolean);
       if (app.env.OPENFAL_API_KEYS !== undefined && app.env.OPENFAL_API_KEYS !== '' && !list.length) {
         throw new Error('OPENFAL_API_KEYS is set but holds no key');
       }
       if (list.some((key) => key.length < 16)) throw new Error('Each key in OPENFAL_API_KEYS needs at least 16 characters');
-      keys = list.map(digest);
-      sessions = list.map((key) => digest(sessionFor(key)));
+      let named: Record<string, string> | undefined;
+      if (list.length === 1 && list[0]!.startsWith('{')) {
+        try { named = JSON.parse(list[0]!) as Record<string, string>; } catch { throw new Error('OPENFAL_API_KEYS is not valid JSON'); }
+        if (!named || Array.isArray(named) || Object.values(named).some((key) => typeof key !== 'string')) throw new Error('OPENFAL_API_KEYS JSON must map names to keys');
+      }
+      const entries = named ? Object.entries(named) : list.map((key, index) => [`key-${index + 1}`, key] as const);
+      if (entries.some(([name, key]) => !/^[A-Za-z0-9._-]{1,64}$/.test(name) || key.length < 16)) throw new Error('Each key needs a valid name and at least 16 characters');
+      keys = entries.map(([name, key]) => ({ name, digest: digest(key) }));
+      sessions = entries.map(([name, key]) => ({ name, digest: digest(sessionFor(key)) }));
       if (keys.length) console.log(`access-keys: ${keys.length} key(s) required for every request`);
     },
     guard(req, res, url) {

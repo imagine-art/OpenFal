@@ -37,6 +37,7 @@ curl -s http://127.0.0.1:4000/v1/jobs
 | [Text to speech](modules/speech/README.md) | The voices already on your computer. |
 | [Webhooks](modules/webhooks/README.md) | Call your app when a job finishes. |
 | [Access keys](modules/access-keys/README.md) | Ask for a key on every request. |
+| [Quotas and audit](modules/quotas/README.md) | Named per-key rate/concurrency limits and redacted usage events. |
 
 The server listens on this computer only. Set up access keys before you change `OPENFAL_HOST`. Other settings are `OPENFAL_PORT`, `OPENFAL_DATA_DIR` and `OPENFAL_CONCURRENCY` (jobs run at once, 1 by default).
 

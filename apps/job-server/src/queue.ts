@@ -49,7 +49,7 @@ export class JobQueue {
    * Add a job. Repeating a requestKey with the same model and input returns the
    * first job instead of starting the work twice.
    */
-  submit(modelId: string, rawInput: unknown, requestKey?: string): { job: Job; created: boolean } {
+  submit(modelId: string, rawInput: unknown, requestKey?: string, beforeCreate?: (job: Job) => void): { job: Job; created: boolean } {
     const model = this.#options.models.get(modelId);
     if (!model) throw new HttpError(404, `Unknown model "${modelId}"`);
     const input: Input = validateInput(model, rawInput);
@@ -64,6 +64,7 @@ export class JobQueue {
       }
     }
     const job: Job = { id: randomUUID(), model: modelId, input, status: 'queued', createdAt: new Date().toISOString(), requestKey };
+    beforeCreate?.(job);
     this.#add(job);
     this.#waiting.push(job.id);
     this.#emit(job);

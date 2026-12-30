@@ -9,7 +9,7 @@ import { HttpError } from './errors.ts';
 import { FileStore } from './files.ts';
 import { json } from './http.ts';
 import { JobQueue } from './queue.ts';
-import type { Model, Module, Route } from './types.ts';
+import type { Model, Module, QuotaController, Route } from './types.ts';
 
 export interface AppOptions {
   modules: Module[];
@@ -27,6 +27,7 @@ export interface App {
   models: Map<string, Model>;
   jobs: JobQueue;
   files: FileStore;
+  quotas?: QuotaController;
   addModel(model: Model): void;
 }
 
@@ -134,6 +135,7 @@ export async function startApp(options: AppOptions): Promise<RunningApp> {
       if (!(error instanceof HttpError)) console.error(error);
       if (res.headersSent) return void res.destroy();
       const known = error instanceof HttpError;
+      if (known && error.retryAfter !== undefined) res.setHeader('retry-after', String(error.retryAfter));
       json(res, known ? error.status : 500, { error: known ? error.message : 'Internal error' });
     });
   });

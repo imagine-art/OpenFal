@@ -74,7 +74,7 @@ export const coreRoutes: Route[] = [
       if (typeof body.model !== 'string') throw new HttpError(400, '"model" is required');
       const requestKey = req.headers['idempotency-key'] ?? body.requestKey;
       if (requestKey !== undefined && typeof requestKey !== 'string') throw new HttpError(400, '"requestKey" must be a string');
-      const { job, created } = app.jobs.submit(body.model, body.input, requestKey);
+      const { job, created } = app.jobs.submit(body.model, body.input, requestKey, app.quotas ? (created) => app.quotas!.admit(req, body.model as string, created) : undefined);
       json(res, created ? 201 : 200, publicJob(job));
     },
   },

@@ -67,6 +67,11 @@ export interface RouteContext {
   app: App;
 }
 
+export interface QuotaController {
+  admit(req: IncomingMessage, model: string, job: Job): void;
+  audit(req: IncomingMessage, res: ServerResponse): void;
+}
+
 export interface Route {
   method: string;
   /** Path with optional :name segments, for example /v1/jobs/:id */
