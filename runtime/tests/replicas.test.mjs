@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import { platform } from '../control/platform.mjs'
 import { workerSettings } from '../control/replicas.mjs'
+import { remoteWorkerRouter } from '../control/remote-workers.mjs'
 
 const peers = [{ name: 'coast' }, { name: 'valley' }]
 const call = (service, action, body = {}) => service.call({ action, ...body })
@@ -19,6 +20,22 @@ async function until(check) {
   }
   assert.fail('Expected state was never reached')
 }
+
+test('remote worker routing follows health, model compatibility and circuit backoff', () => {
+  let now = 1000
+  const router = remoteWorkerRouter({ now: () => now, cooldown: 100 })
+  router.observe('coast', { busy: false, models: ['checkpoint-a'] })
+  router.observe('valley', { busy: false, models: ['checkpoint-b'] })
+  assert.equal(router.choose(['coast', 'valley'], { engine: 'comfyui', model: 'checkpoint-a' }), 'coast')
+
+  router.fail('coast')
+  assert.equal(router.choose(['coast', 'valley'], { engine: 'comfyui', model: 'checkpoint-a' }), undefined)
+  assert.equal(router.choose(['coast', 'valley'], { engine: 'comfyui', model: 'checkpoint-b' }), 'valley')
+  now += 100
+  assert.equal(router.choose(['coast', 'valley'], { engine: 'comfyui', model: 'checkpoint-a' }), undefined)
+  router.observe('coast', { busy: false, models: ['checkpoint-a'] })
+  assert.equal(router.choose(['coast', 'valley'], { engine: 'comfyui', model: 'checkpoint-a' }), 'coast')
+})
 
 function setup(t) {
   const attempts = []
@@ -102,6 +119,19 @@ test('heartbeat recovery releases waiting work and keeps failed dispatches out o
   assert.equal(attempts.length, 2)
   assert.equal(attempts[1].input.prompt, 'v1 next')
   assert.ok(summary(service).events.some(e => e.id === 'worker/coast' && e.kind === 'reconnected'))
+})
+
+test('new jobs fail over to a healthy compatible worker without repeating a dispatch', async t => {
+  const { service, offline, attempts } = setup(t)
+  await deploy(service, 'v1 ')
+  offline.add('coast')
+  await call(service, 'refreshWorkers')
+
+  const id = submit(service, 'failover')
+  await until(() => job(service, id).status === 'completed')
+  assert.equal(job(service, id).worker, 'valley')
+  assert.deepEqual(attempts.map(attempt => attempt.name), ['coast', 'valley', 'valley'])
+  assert.equal(attempts.at(-1).input.prompt, 'v1 failover')
 })
 
 test('worker configuration and tokens stay private and scoped access cannot relay requests', async t => {

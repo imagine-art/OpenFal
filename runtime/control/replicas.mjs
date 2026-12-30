@@ -2,6 +2,7 @@
 // until the chosen worker has a slot, so waiting jobs can still be cancelled.
 import PQueue from 'p-queue'
 import { z } from 'zod'
+import { remoteWorkerRouter } from './remote-workers.mjs'
 
 export const workerName = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)
 const peers = z.array(z.object({
@@ -40,6 +41,7 @@ async function send({ port, token }, message, signal) {
 
 export function replicas({ workers, drained, wake, change, heartbeat, request = send }) {
   const controller = new AbortController()
+  const router = remoteWorkerRouter()
   const slots = new Map(workers.map((peer) => {
     const queue = new PQueue({ concurrency: 1, autoStart: !drained.includes(peer.name) })
     queue.addEventListener('idle', () => wake())
@@ -62,15 +64,18 @@ export function replicas({ workers, drained, wake, change, heartbeat, request = 
     if (state !== 'offline') slot.lastSeen = Date.now()
     if (wasOffline !== (state === 'offline')) change(slot.peer.name, wasOffline ? 'reconnected' : 'offline')
   }
-  async function probe(slot) {
+  async function probe(slot, force = false) {
     if (slot.probe) return slot.probe
+    if (!force && router.snapshot(slot.peer.name)?.retryAt > Date.now()) return
     slot.probe = (async () => {
       try {
         const check = health.parse(await call(slot, { action: 'workerCheck' }, 12000))
         slot.models = check.models
+        router.observe(slot.peer.name, check)
         setState(slot, check.busy ? 'busy' : 'ready')
         if (!controller.signal.aborted) heartbeat?.(slot.peer.name)
       } catch {
+        router.fail(slot.peer.name)
         setState(slot, 'offline')
       } finally {
         slot.probe = null
@@ -79,7 +84,7 @@ export function replicas({ workers, drained, wake, change, heartbeat, request = 
     return slot.probe
   }
   async function refresh() {
-    await Promise.all(Array.from(slots.values(), probe))
+    await Promise.all(Array.from(slots.values(), slot => probe(slot, true)))
     wake()
     return summary()
   }
@@ -103,6 +108,7 @@ export function replicas({ workers, drained, wake, change, heartbeat, request = 
           /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(reply.image)) return reply.image
         throw Error('Invalid result')
       } catch {
+        router.fail(slot.peer.name)
         setState(slot, 'offline')
         throw Error(ticket
           ? 'Warm-up failed on ' + name + '. Check the tunnel, token and model. The active revision has not changed.'
@@ -135,7 +141,7 @@ export function replicas({ workers, drained, wake, change, heartbeat, request = 
         if (!slot) throw Error('Configure worker ' + name + ' on this runner first.')
         return slot
       })
-      await Promise.all(targets.map(probe))
+      await Promise.all(targets.map(slot => probe(slot, true)))
       const blocked = targets.find((slot) => status(slot) !== 'ready' ||
         (config.engine === 'comfyui' && !slot.models.includes(config.model)))
       if (blocked) throw Error('Check worker ' + blocked.peer.name + ' and its installed models in Serverless.')
@@ -158,9 +164,12 @@ export function replicas({ workers, drained, wake, change, heartbeat, request = 
         signal.removeEventListener('abort', cancel)
       }
     },
-    choose(names) {
-      return names.map(name => slots.get(name)).filter(slot => slot && status(slot) === 'ready')
-        .sort((a, b) => a.used - b.used)[0]?.peer.name
+    choose(names, config = {}) {
+      return router.choose(names, {
+        engine: config.engine,
+        model: config.model,
+        ready: name => status(slots.get(name)) === 'ready',
+      })
     },
     run(name, config, input, id) {
       return perform(slots.get(name), config, input, id)

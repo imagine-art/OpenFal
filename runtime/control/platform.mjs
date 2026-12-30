@@ -100,7 +100,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     )
     for (const job of waiting) {
       const c = JSON.parse(detail(job.name, job.rev).config)
-      const worker = c.workers?.length ? pool.choose(c.workers) : null
+      const worker = c.workers?.length ? pool.choose(c.workers, c) : null
       if (c.workers?.length && !worker) continue
       if (!worker && drained) continue
       if (!worker && (active || !available())) {
