@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HttpError } from './errors.ts';
 import { contentType } from './files.ts';
 import { json, readJson } from './http.ts';
-import type { Job, Route } from './types.ts';
+import type { Batch, Job, Route } from './types.ts';
 
 /** Long data: URLs are shortened so job listings stay readable. */
 export function publicJob(job: Job): Job {
@@ -15,6 +15,14 @@ export function publicJob(job: Job): Job {
     ),
   );
   return { ...job, input };
+}
+
+export function publicBatch(batch: Batch): Batch & { counts: Record<string, number>; progress: number; status: string } {
+  const counts: Record<string, number> = { queued: 0, running: 0, succeeded: 0, failed: 0, cancelled: 0 };
+  for (const item of batch.items) counts[item.status]++;
+  const done = counts.succeeded + counts.failed + counts.cancelled;
+  const status = done === batch.items.length ? (counts.failed ? 'failed' : counts.cancelled ? 'cancelled' : 'succeeded') : counts.running ? 'running' : 'queued';
+  return { ...batch, counts, progress: batch.items.length ? done / batch.items.length : 0, status };
 }
 
 function serveFile(req: IncomingMessage, res: ServerResponse, path: string): void {
@@ -76,6 +84,35 @@ export const coreRoutes: Route[] = [
       if (requestKey !== undefined && typeof requestKey !== 'string') throw new HttpError(400, '"requestKey" must be a string');
       const { job, created } = app.jobs.submit(body.model, body.input, requestKey);
       json(res, created ? 201 : 200, publicJob(job));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/batches',
+    handler: async (req, res, { app }) => {
+      const body = await readJson(req);
+      if (typeof body.model !== 'string') throw new HttpError(400, '"model" is required');
+      const requestKey = req.headers['idempotency-key'] ?? body.requestKey;
+      if (requestKey !== undefined && typeof requestKey !== 'string') throw new HttpError(400, '"requestKey" must be a string');
+      const result = app.jobs.submitBatch(body.model, body.items, requestKey);
+      json(res, result.created ? 201 : 200, publicBatch(app.jobs.getBatch(result.batch.id)!));
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/batches/:id',
+    handler: (_req, res, { app, params }) => {
+      const batch = app.jobs.getBatch(params.id!);
+      if (!batch) throw new HttpError(404, 'Batch not found');
+      json(res, 200, publicBatch(batch));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/batches/:id/cancel',
+    handler: (_req, res, { app, params }) => {
+      const batch = app.jobs.cancelBatch(params.id!);
+      json(res, 200, publicBatch(batch));
     },
   },
   {

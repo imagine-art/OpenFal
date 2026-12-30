@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { HttpError } from './errors.ts';
 import type { FileStore } from './files.ts';
-import type { Input, Job, Model, RunContext } from './types.ts';
+import type { Batch, BatchItem, Input, Job, Model, RunContext } from './types.ts';
 import { validateInput } from './validate.ts';
 
 export type JobListener = (job: Job) => void;
@@ -16,9 +16,18 @@ export interface QueueOptions {
   concurrency: number;
 }
 
+export interface BatchSubmissionItem {
+  id: string;
+  input: unknown;
+  requestKey?: string;
+}
+
 /** An in-process job queue. Jobs run in the order they were submitted. */
 export class JobQueue {
   #jobs = new Map<string, Job>();
+  #batches = new Map<string, Batch>();
+  #batchKeys = new Map<string, { batchId: string; model: string; items: BatchSubmissionItem[] }>();
+  #batchItemKeys = new Map<string, { jobId: string; model: string; input: Input }>();
   #requestKeys = new Map<string, string>();
   #waiting: string[] = [];
   #running = new Map<string, AbortController>();
@@ -38,6 +47,98 @@ export class JobQueue {
 
   get(id: string): Job | undefined {
     return this.#jobs.get(id);
+  }
+
+  getBatch(id: string): Batch | undefined {
+    const batch = this.#batches.get(id);
+    if (!batch) return;
+    return {
+      ...batch,
+      items: batch.items.map((item) => {
+        if (!item.jobId) return { ...item };
+        const job = this.#jobs.get(item.jobId);
+        return job ? { ...item, status: job.status, error: job.error } : { ...item };
+      }),
+    };
+  }
+
+  /** Submit independent jobs while retaining item-level errors and progress. */
+  submitBatch(modelId: string, items: unknown, requestKey?: string): { batch: Batch; created: boolean } {
+    if (!this.#options.models.has(modelId)) throw new HttpError(404, `Unknown model "${modelId}"`);
+    if (!Array.isArray(items) || items.length === 0) throw new HttpError(400, '"items" must be a non-empty array');
+    if (items.length > 500) throw new HttpError(400, 'A batch cannot contain more than 500 items');
+    if (requestKey !== undefined && (requestKey.length === 0 || requestKey.length > 200)) {
+      throw new HttpError(400, 'Request key must be between 1 and 200 characters');
+    }
+
+    const seen = new Set<string>();
+    if (requestKey) {
+      const existing = this.#batchKeys.get(requestKey);
+      if (existing) {
+        if (existing.model !== modelId || !isDeepStrictEqual(existing.items, items)) {
+          throw new HttpError(409, 'This request key was already used with a different batch');
+        }
+        return { batch: this.getBatch(existing.batchId)!, created: false };
+      }
+    }
+
+    const batch: Batch = { id: randomUUID(), model: modelId, items: [], createdAt: new Date().toISOString(), requestKey };
+    for (const raw of items) {
+      const item = raw as Record<string, unknown> | null;
+      const id = item && typeof item.id === 'string' ? item.id : '';
+      if (!id || id.length > 200) {
+        batch.items.push({ id: id || `item-${batch.items.length}`, status: 'failed', error: 'Item "id" must be a non-empty string of at most 200 characters' });
+        continue;
+      }
+      if (seen.has(`done:${id}`)) {
+        batch.items.push({ id, status: 'failed', error: 'Item ids must be unique within a batch' });
+        continue;
+      }
+      seen.add(`done:${id}`);
+      const itemRecord = item!;
+      const itemRequestKey = itemRecord.requestKey;
+      if (itemRequestKey !== undefined && typeof itemRequestKey !== 'string') {
+        batch.items.push({ id, status: 'failed', error: 'Item "requestKey" must be a string' });
+        continue;
+      }
+      if (typeof itemRequestKey === 'string' && (itemRequestKey.length === 0 || itemRequestKey.length > 200)) {
+        batch.items.push({ id, status: 'failed', error: 'Item "requestKey" must be between 1 and 200 characters' });
+        continue;
+      }
+      let input: Input;
+      try {
+        input = validateInput(this.#options.models.get(modelId)!, itemRecord.input);
+      } catch (error) {
+        batch.items.push({ id, status: 'failed', error: error instanceof HttpError ? error.message : String(error) });
+        continue;
+      }
+      const key = `${modelId}:${itemRequestKey ?? id}`;
+      const previous = this.#batchItemKeys.get(key);
+      if (previous) {
+        if (previous.model !== modelId || !isDeepStrictEqual(previous.input, input)) {
+          batch.items.push({ id, status: 'failed', error: 'This item idempotency key was already used with different input' });
+        } else {
+          batch.items.push({ id, jobId: previous.jobId, status: this.#jobs.get(previous.jobId)!.status });
+        }
+        continue;
+      }
+      const submitted = this.submit(modelId, input);
+      this.#batchItemKeys.set(key, { jobId: submitted.job.id, model: modelId, input });
+      batch.items.push({ id, jobId: submitted.job.id, status: submitted.job.status });
+    }
+    this.#batches.set(batch.id, batch);
+    if (requestKey) this.#batchKeys.set(requestKey, { batchId: batch.id, model: modelId, items: items as BatchSubmissionItem[] });
+    return { batch, created: true };
+  }
+
+  cancelBatch(id: string): Batch {
+    const batch = this.#batches.get(id);
+    if (!batch) throw new HttpError(404, 'Batch not found');
+    for (const item of batch.items) {
+      const job = item.jobId ? this.#jobs.get(item.jobId) : undefined;
+      if (job && (job.status === 'queued' || job.status === 'running')) this.cancel(job.id);
+    }
+    return this.getBatch(id)!;
   }
 
   /** Newest first. */

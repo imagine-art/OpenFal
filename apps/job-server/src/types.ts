@@ -61,6 +61,21 @@ export interface Job {
   requestKey?: string;
 }
 
+export interface BatchItem {
+  id: string;
+  jobId?: string;
+  status: JobStatus;
+  error?: string;
+}
+
+export interface Batch {
+  id: string;
+  model: string;
+  items: BatchItem[];
+  createdAt: string;
+  requestKey?: string;
+}
+
 export interface RouteContext {
   url: URL;
   params: Record<string, string>;
