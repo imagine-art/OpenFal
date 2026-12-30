@@ -78,3 +78,41 @@ test('rejects a bad remote list', () => {
   assert.throws(() => parseRemotes({ OPENFAL_REMOTES: 'a=ftp://host' }), /name=http/);
   assert.deepEqual(parseRemotes({}), []);
 });
+
+test('tries a failed result download again, but not a refused one', async (t) => {
+  const other = machine();
+  const faults: ('drop' | number)[] = [];
+  let downloads = 0;
+  const flaky: Module = {
+    id: 'flaky',
+    guard(_req, res, url) {
+      if (!url.pathname.startsWith('/files/')) return false;
+      downloads += 1;
+      const fault = faults.shift();
+      if (fault === undefined) return false;
+      if (fault === 'drop') {
+        // Headers and part of the file arrive, then the connection ends.
+        res.writeHead(200, { 'content-length': '100' });
+        res.write('part', () => res.destroy());
+      } else res.writeHead(fault).end();
+      return true;
+    },
+  };
+  const gpu = await testApp(t, { modules: [flaky, other.module] });
+  const env = { OPENFAL_REMOTES: `gpu=${gpu.url}`, OPENFAL_REMOTE_KEY_GPU: KEY };
+  const app = await testApp(t, { modules: [remoteWorkers({ pollMs: 10, downloadDelaysMs: [5, 5, 5] })], env });
+  const doc = app.files.save('earlier', 'note.txt', 'whole file').url;
+
+  faults.push(503, 'drop', 429);
+  const job = await runModel(app, 'gpu.copy', { doc });
+  assert.equal(job.status, 'succeeded', job.error);
+  assert.equal(await (await fetch(app.url + job.output!.files![0]!.url)).text(), 'whole file');
+  assert.equal(downloads, 4);
+
+  faults.push(404);
+  downloads = 0;
+  const gone = await runModel(app, 'gpu.copy', { doc });
+  assert.equal(gone.status, 'failed');
+  assert.match(gone.error!, /status 404/);
+  assert.equal(downloads, 1);
+});
