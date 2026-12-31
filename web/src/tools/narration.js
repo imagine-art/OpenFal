@@ -1,12 +1,13 @@
 import { encodeFrames } from './media-export.js'
 import { readMovie } from './movie-reader.js'
+import { wavFormat } from '../media/wave.js'
 
 export async function narration(file, signal) {
   if (!file?.size) return
   if (file.size > 24 * 1024 * 1024) throw Error('Choose a WAV recording up to 24 MiB.')
   signal.throwIfAborted()
   const bytes = await file.arrayBuffer()
-  if (String.fromCharCode(...new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) !== 'RIFF')
+  if (!wavFormat(bytes))
     throw Error('Choose a WAV recording from Speech or the audio editor.')
   const context = new OfflineAudioContext(2, 1, 48000)
   const track = await context.decodeAudioData(bytes).catch(() => {

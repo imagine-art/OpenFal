@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { wave } from '../web/src/media/wave.js'
+import { readFile } from 'node:fs/promises'
+import { wave, wavFormat, wavSampleRate } from '../web/src/media/wave.js'
 import { checkGlb } from '../web/src/media/geometry.js'
 import { resultKind } from '../web/src/media/bridge.js'
 
@@ -166,4 +167,107 @@ test('a paid transcript keeps every spoken line when the provider leaves out or 
   assert.throws(() => captions(lines, 3), /caption 1/)
   for (const empty of [undefined, [], [{ timestamp: [0, 1], text: '' }]])
     assert.throws(() => transcribed(empty, 3), /No timed speech/)
+})
+
+function riffChunk(tag, payload) {
+  const pad = payload.byteLength % 2
+  const out = new Uint8Array(8 + payload.byteLength + pad)
+  for (let i = 0; i < 4; i++) out[i] = tag.charCodeAt(i)
+  new DataView(out.buffer).setUint32(4, payload.byteLength, true)
+  out.set(payload, 8)
+  return out
+}
+
+function wavWithChunks(chunks, form = 'WAVE') {
+  const bodySize = 4 + chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0)
+  const out = new Uint8Array(8 + bodySize)
+  const view = new DataView(out.buffer)
+  for (let i = 0; i < 4; i++) {
+    out[i] = 'RIFF'.charCodeAt(i)
+    out[8 + i] = form.charCodeAt(i)
+  }
+  view.setUint32(4, bodySize, true)
+  let offset = 12
+  for (const chunk of chunks) {
+    out.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return out
+}
+
+function fmtPayload({ format = 1, channels = 1, sampleRate = 24000, bitsPerSample = 16 } = {}) {
+  const payload = new Uint8Array(16)
+  const view = new DataView(payload.buffer)
+  const blockAlign = channels * (bitsPerSample / 8)
+  view.setUint16(0, format, true)
+  view.setUint16(2, channels, true)
+  view.setUint32(4, sampleRate, true)
+  view.setUint32(8, sampleRate * blockAlign, true)
+  view.setUint16(12, blockAlign, true)
+  view.setUint16(14, bitsPerSample, true)
+  return payload
+}
+
+test('WAV header reader preserves sample rate across leading metadata chunks and rejects non-WAVE RIFF files', async (t) => {
+  const standard = await wave({
+    length: 4,
+    sampleRate: 22050,
+    numberOfChannels: 1,
+    getChannelData: () => new Float32Array([0, 0.5, -0.5, 0]),
+  }, 0, 4 / 22050, 0, false).arrayBuffer()
+  assert.deepEqual(wavFormat(standard), { format: 1, channels: 1, sampleRate: 22050, bitsPerSample: 16 })
+  assert.equal(wavSampleRate(standard), 22050)
+
+  const sample = await readFile('docs/real-runs/speech.wav')
+  assert.equal(wavSampleRate(sample), 24000)
+
+  const tagged = wavWithChunks([
+    riffChunk('JUNK', new Uint8Array(28)),
+    riffChunk('LIST', new Uint8Array(19)), // odd size requires a 1-byte RIFF pad
+    riffChunk('bext', new Uint8Array(602)), // pushes fmt well past byte 44
+    riffChunk('fmt ', fmtPayload({ channels: 2, sampleRate: 44100, bitsPerSample: 24 })),
+    riffChunk('data', new Uint8Array(12)),
+  ])
+  assert.deepEqual(wavFormat(tagged), { format: 1, channels: 2, sampleRate: 44100, bitsPerSample: 24 })
+  assert.equal(wavSampleRate(tagged), 44100)
+
+  // Non-WAVE RIFF containers (such as WebP or AVI) must not be treated as WAV.
+  const webp = wavWithChunks([riffChunk('VP8 ', new Uint8Array(24))], 'WEBP')
+  assert.equal(wavFormat(webp), null)
+  assert.equal(wavSampleRate(webp), 48000)
+
+  // Out-of-range sample rates and truncated or overflowing chunks fall back safely.
+  const extremeRate = wavWithChunks([riffChunk('fmt ', fmtPayload({ sampleRate: 192000 }))])
+  assert.equal(wavFormat(extremeRate)?.sampleRate, 192000)
+  assert.equal(wavSampleRate(extremeRate), 48000)
+
+  const truncatedFmt = wavWithChunks([riffChunk('fmt ', new Uint8Array(8))])
+  assert.equal(wavFormat(truncatedFmt), null)
+
+  const overflow = wavWithChunks([riffChunk('JUNK', new Uint8Array(8))])
+  new DataView(overflow.buffer).setUint32(16, 0xffffffff, true)
+  assert.equal(wavFormat(overflow), null)
+  assert.equal(wavSampleRate(new Uint8Array(4)), 48000)
+
+  // narration() validates the RIFF/WAVE header before invoking OfflineAudioContext.
+  const { narration } = await import('../web/src/tools/narration.js')
+  const originalAudioContext = globalThis.OfflineAudioContext
+  let decoded = 0
+  globalThis.OfflineAudioContext = class {
+    async decodeAudioData() {
+      decoded++
+      return { numberOfChannels: 1, duration: 1 }
+    }
+  }
+  t.after(() => { globalThis.OfflineAudioContext = originalAudioContext })
+
+  await assert.rejects(
+    narration(new Blob([webp], { type: 'audio/wav' }), new AbortController().signal),
+    /Choose a WAV/,
+  )
+  assert.equal(decoded, 0)
+
+  const track = await narration(new Blob([tagged], { type: 'audio/wav' }), new AbortController().signal)
+  assert.equal(decoded, 1)
+  assert.equal(track.duration, 1)
 })
