@@ -422,3 +422,40 @@ test('a paid transcript with missing times is kept and can be corrected before e
   expect(vtt).toContain('00:00:00.500 --> 00:00:01.000\ntwo')
   expect(actions).toEqual(['submit', 'status', 'result'])
 })
+
+// Field recorders and studio software write notes such as bext before the format.
+function recording(rate, notes = []) {
+  const chunk = (id, body) => {
+    const head = Buffer.alloc(8)
+    head.write(id, 'latin1')
+    head.writeUInt32LE(body.length, 4)
+    return Buffer.concat([head, body, Buffer.alloc(body.length % 2)])
+  }
+  const format = Buffer.alloc(16)
+  format.writeUInt16LE(1, 0)
+  format.writeUInt16LE(1, 2)
+  format.writeUInt32LE(rate, 4)
+  format.writeUInt32LE(rate * 2, 8)
+  format.writeUInt16LE(2, 12)
+  format.writeUInt16LE(16, 14)
+  const samples = Buffer.alloc(rate)
+  for (let i = 0; i < rate / 2; i++) samples.writeInt16LE(Math.round(9000 * Math.sin(i / 9)), i * 2)
+  const body = Buffer.concat([
+    Buffer.from('WAVE'), ...notes.map(([id, size]) => chunk(id, Buffer.alloc(size, 1))),
+    chunk('fmt ', format), chunk('data', samples),
+  ])
+  return chunk('RIFF', body)
+}
+test('a WAV keeps its sample rate when notes come before the format', async ({ page }) => {
+  await page.goto('/#audio')
+  const el = page.locator('.mf')
+  await expect(el.locator('[data-export]')).toBeEnabled()
+  for (const [rate, notes] of [[44100, [['bext', 602]]], [96000, [['JUNK', 28], ['iXML', 5001]]]]) {
+    const name = 'field-' + rate + '.wav'
+    await el.locator('[type=file]').setInputFiles({ name, mimeType: 'audio/wav', buffer: recording(rate, notes) })
+    await expect(el.locator('[data-format]')).toHaveText('Mono · ' + rate + ' Hz · 16-bit WAV')
+    const saved = await save(page, '.mf [data-export]')
+    expect(saved.readUInt32LE(24)).toBe(rate)
+    expect(saved.readUInt32LE(40)).toBe(rate)
+  }
+})

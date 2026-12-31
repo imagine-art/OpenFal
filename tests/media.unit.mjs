@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { wave } from '../web/src/media/wave.js'
+import { wave, waveRate } from '../web/src/media/wave.js'
 import { checkGlb } from '../web/src/media/geometry.js'
 import { resultKind } from '../web/src/media/bridge.js'
 
@@ -19,6 +19,17 @@ test('PCM clipping, stereo interleaving, frame counts and gain validation', asyn
   assert.equal(bytes.getInt16(46, true), -32768)
   assert.equal(bytes.getInt16(48, true), 8192)
   assert.throws(() => wave(input, 0, 1, 24, false), /level/)
+})
+test('WAV sample rate is found after other blocks and ignored in other files', async () => {
+  const input = { length: 4, sampleRate: 44100, numberOfChannels: 1, getChannelData: () => new Float32Array(4) }
+  const plain = Buffer.from(await wave(input, 0, 4 / 44100, 0, false).arrayBuffer())
+  const note = Buffer.from([...Buffer.from('iXML'), 3, 0, 0, 0, 1, 2, 3, 0])
+  const noted = Buffer.concat([plain.subarray(0, 12), note, note, plain.subarray(12)])
+  assert.equal(await waveRate(new Blob([plain])), 44100)
+  assert.equal(await waveRate(new Blob([noted])), 44100)
+  assert.equal(await waveRate(new Blob([noted.subarray(0, 40)])), undefined)
+  assert.equal(await waveRate(new Blob(['ID3 not a recording'])), undefined)
+  assert.equal(await waveRate(new Blob([])), undefined)
 })
 test('GLB importer rejects invalid headers and linked resources before loading textures', () => {
   assert.throws(() => checkGlb(new ArrayBuffer(50)), /binary/)

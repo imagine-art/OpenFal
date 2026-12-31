@@ -1,15 +1,12 @@
 import WaveSurfer from 'wavesurfer.js'
 import Regions from 'wavesurfer.js/plugins/regions'
 import { download } from '../console/store.js'
-import { wave } from './wave.js'
+import { wave, waveRate } from './wave.js'
 import { editHistory } from './projects.js'
 export const audioEditor = { contract: 1, version: '1.2.0', mount: mountAudio }
 async function mountAudio(el, blob, signal, { saved, describe } = {}) {
-  // Decode consistently on laptops and phones. Preserve the rate of Kokoro and edited WAVs.
-  const header = new DataView(await blob.slice(0, 44).arrayBuffer())
-  const rate = header.byteLength === 44 && header.getUint32(0) === 0x52494646 && header.getUint32(12) === 0x666d7420
-    ? header.getUint32(24, true)
-    : 48000
+  // Decode consistently on laptops and phones. Preserve the rate of WAV recordings.
+  const rate = await waveRate(blob)
   const context = new OfflineAudioContext(2, 1, saved?.rate || (rate >= 8000 && rate <= 96000 ? rate : 48000))
   signal.throwIfAborted()
   const source = new Audio()

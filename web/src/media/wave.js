@@ -1,3 +1,20 @@
+// Recorders and studio software can write bext, JUNK or iXML before the format.
+// Read only the block headers, so a long recording is not loaded twice.
+export async function waveRate(blob) {
+  const read = async (start, size) => new DataView(await blob.slice(start, start + size).arrayBuffer())
+  const riff = await read(0, 12)
+  if (riff.byteLength < 12 || riff.getUint32(0) !== 0x52494646 || riff.getUint32(8) !== 0x57415645) return
+  let offset = 12
+  for (let i = 0; i < 64; i++) {
+    const block = await read(offset, 16)
+    if (block.byteLength < 16) return
+    if (block.getUint32(0) === 0x666d7420) return block.getUint32(12, true)
+    const size = block.getUint32(4, true)
+    // Blocks start on even bytes.
+    offset += 8 + size + (size % 2)
+  }
+}
+
 // Interleave the selected frames without changing the number of channels.
 export function wave(buffer, start, end, db, fade) {
   const { numberOfChannels: n, sampleRate: rate, length } = buffer
