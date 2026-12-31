@@ -124,6 +124,50 @@ test('Browser AI runs tiled ONNX upscaling with no provider, preserves alpha and
   await expect(page).toHaveURL(/#assets\//)
 })
 
+test('browser AI keeps the rim of a cutout the same color as the cutout', async ({ page }) => {
+  await page.route('https://**', (r) => r.abort())
+  await page.goto('/#tools/image-upscaler')
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 120
+    const ctx = c.getContext('2d')
+    ctx.fillStyle = '#e6b450'
+    ctx.arc(60, 60, 40, 0, 2 * Math.PI)
+    ctx.fill()
+    return c.toDataURL().split(',')[1]
+  })
+  await page
+    .getByLabel('Upload image')
+    .setInputFiles({ name: 'disc.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await expect(page.locator('.ft-work [role=status]')).toContainText('disc.png')
+  await page.locator('.ft-work [name=factor]').selectOption('AI 3×')
+  await page.locator('.ft-go').click()
+  await expect(page.locator('.ft-work [role=status]')).toContainText('Ready', { timeout: 20000 })
+  const { corner, darkest, lightest } = await page
+    .locator('.ft-photo img')
+    .nth(1)
+    .evaluate(async (img) => {
+      await img.decode()
+      const c = document.createElement('canvas')
+      c.width = img.naturalWidth
+      c.height = img.naturalHeight
+      const ctx = c.getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      const { data } = ctx.getImageData(0, 0, c.width, c.height)
+      const greens = []
+      for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 64) greens.push(data[i + 1])
+      return {
+        corner: data[3],
+        darkest: greens.reduce((a, b) => Math.min(a, b)),
+        lightest: greens.reduce((a, b) => Math.max(a, b)),
+      }
+    })
+  // The disc has a green value of 180 everywhere.
+  expect(corner).toBe(0)
+  expect(darkest).toBeGreaterThan(165)
+  expect(lightest).toBeLessThan(195)
+})
+
 test('Changelog filters entries and deep links to a workflow', async ({ page }) => {
   await page.goto('/#release-notes')
   const guide = page.locator('.pg-library')

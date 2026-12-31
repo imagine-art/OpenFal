@@ -31,6 +31,44 @@ function plane(w, h) {
   return canvas.getContext('2d', { willReadFrequently: true })
 }
 const luma = (c, i) => 0.299 * c[i] + 0.587 * c[i + 1] + 0.114 * c[i + 2]
+// Transparent pixels are stored as black. Continue the visible brightness into them,
+// otherwise the model draws a jagged outline into the rim of a cutout. Only nearby
+// pixels affect the rim, so fill the same margin that surrounds each tile.
+export function brightness(pixels, w, h) {
+  const values = new Float32Array(w * h)
+  const known = new Uint8Array(w * h)
+  let hidden = []
+  for (let i = 0; i < values.length; i++) {
+    // Colors of nearly transparent pixels are rounded too coarsely to use.
+    known[i] = pixels[i * 4 + 3] >= 32 ? 1 : 0
+    if (known[i]) values[i] = luma(pixels, i * 4) / 255
+    else hidden.push(i)
+  }
+  if (hidden.length === values.length) return values
+  for (let pass = 0; pass < pad && hidden.length; pass++) {
+    const filled = []
+    const rest = []
+    for (const i of hidden) {
+      const x = i % w,
+        y = (i - x) / w
+      let total = 0,
+        n = 0
+      for (let row = Math.max(0, y - 1); row <= Math.min(h - 1, y + 1); row++)
+        for (let col = Math.max(0, x - 1); col <= Math.min(w - 1, x + 1); col++)
+          if (known[row * w + col]) {
+            total += values[row * w + col]
+            n++
+          }
+      if (n) {
+        values[i] = total / n
+        filled.push(i)
+      } else rest.push(i)
+    }
+    for (const i of filled) known[i] = 1
+    hidden = rest
+  }
+  return values
+}
 export async function enhance(source, { progress = () => {}, cancelled = () => false } = {}) {
   const w = source.naturalWidth,
     h = source.naturalHeight
@@ -43,7 +81,7 @@ export async function enhance(source, { progress = () => {}, cancelled = () => f
   const base = plane(w, h),
     dest = plane(w * 3, h * 3)
   base.drawImage(source, 0, 0)
-  const pixels = base.getImageData(0, 0, w, h).data
+  const light = brightness(base.getImageData(0, 0, w, h).data, w, h)
   dest.imageSmoothingQuality = 'high'
   dest.drawImage(source, 0, 0, w * 3, h * 3)
   const count = Math.ceil(w / step) * Math.ceil(h / step)
@@ -55,8 +93,7 @@ export async function enhance(source, { progress = () => {}, cancelled = () => f
       for (let row = 0; row < side; row++) {
         const start = Math.max(0, Math.min(h - 1, row + y - pad)) * w
         for (let col = 0; col < side; col++) {
-          const idx = 4 * (start + Math.max(0, Math.min(w - 1, col + x - pad)))
-          planeY[row * side + col] = luma(pixels, idx) / 255
+          planeY[row * side + col] = light[start + Math.max(0, Math.min(w - 1, col + x - pad))]
         }
       }
       const result = await model.run({

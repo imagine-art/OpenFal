@@ -11,7 +11,7 @@ Enlarge a small picture while keeping its proportions. A 600 × 400 source at 3�
 | Engine | When to use it |
 | --- | --- |
 | Browser resize | Choose 2×, 3× or 4× for ordinary resizing up to 20 million output pixels. |
-| Browser AI | Try 3× for finer detail on small images. Keep the source under 2.2 megapixels and at most 2730 pixels per side. |
+| Browser AI | Try 3× for finer detail on small images and cutouts. Transparent areas stay transparent. Keep the source under 2.2 megapixels and at most 2730 pixels per side. |
 | Real-ESRGAN on local GPU | Use 2× with a paired runner and the [ComfyUI upscaler](../../runtime/README.md#neural-upscaling). |
 
 For a specific width and height, use [Image Resizer](resize-image.md).
