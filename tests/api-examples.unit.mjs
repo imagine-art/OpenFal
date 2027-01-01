@@ -145,6 +145,23 @@ test('Bash cURL examples quote inputs literally, follow returned URLs and reject
   }
 })
 
+test('queue prompts read the pasted address in zsh, the macOS default shell', (t) => {
+  const { status, result, cancel, error } = queue('cURL')
+  // zsh gives `read -p` another meaning, so no snippet may use it.
+  for (const script of [status, result, cancel, error]) assert.doesNotMatch(script, /\bread -[a-z]*p/)
+  if (!existsSync('/bin/zsh')) return t.skip('zsh is not installed')
+  const url = 'https://queue.fal.run/demo/photo/requests/abc123'
+  for (const shell of ['/bin/zsh', '/bin/bash']) {
+    for (const script of [status, result, cancel, error]) {
+      const out = spawnSync(shell, ['-c', 'curl() { printf "%s\\n" "$@"; }\n' + script], {
+        input: url + '\n', encoding: 'utf8', env: { PATH: '', FAL_KEY: 'unused' },
+      })
+      assert.equal(out.status, 0, out.stderr)
+      assert.ok(out.stdout.split('\n').includes(url), out.stdout)
+    }
+  }
+})
+
 test('JSON is lossless and unknown languages or malformed endpoint IDs fail before copy', () => {
   assert.deepEqual(JSON.parse(first('JSON')), input)
   assert.throws(() => first('Ruby'), /Unsupported/)

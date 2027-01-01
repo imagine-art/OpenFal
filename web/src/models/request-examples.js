@@ -13,7 +13,8 @@ export function exampleInput(value) {
 function readQueueURL(name, options = '') {
   // Use the URLs returned by the service. A nested model's queue lives on
   // its parent path. Keep the authorization header on the queue host.
-  return `read -r -p "Paste ${name.toLowerCase()}: " ${name} &&
+  // zsh, the macOS default, reads `read -p` as a coprocess. Prompt with printf.
+  return `printf 'Paste ${name.toLowerCase()}: ' >&2 && read -r ${name} &&
 case "$${name}" in
   https://queue.fal.run/*) curl --fail-with-body --globoff ${options}"$${name}" -H "Authorization: Key $FAL_KEY" ;;
   *) echo "Use the queue.fal.run address from your receipt." >&2 ;;

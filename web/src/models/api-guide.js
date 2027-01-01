@@ -279,10 +279,10 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply, 
               <h3>API key</h3>
               <p>
                 Set FAL_KEY on your backend. Keep it out of browser code, shared files and Git. The example
-                below works in a Bash terminal.
+                below works in a Bash or zsh terminal.
               </p>
               <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noreferrer">Get a key from fal ↗</a>
-              ${code('read -rsp "fal key: " FAL_KEY && export FAL_KEY')}
+              ${code("printf 'fal key: ' && read -rs FAL_KEY && export FAL_KEY")}
               ${examples?.upload ? html`<details class="am-upload"><summary>Prepare a file</summary>
                 <p>${language === 'cURL' ? 'Create a data URL for a small file where supported.' :
                 'Upload a file you have permission to send to fal. This transfers the file without starting a job.'}
