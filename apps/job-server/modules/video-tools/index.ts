@@ -31,7 +31,9 @@ export function sniff(data: Buffer): Media | undefined {
 function source(ctx: RunContext, ref: unknown, name: string, kinds: Media['kind'][]): string[] {
   const data = ctx.readFile(String(ref));
   const media = sniff(data);
-  if (!media || !kinds.includes(media.kind)) throw new Error(`Input "${name}" must be a supported ${kinds.join(' or ')} file`);
+  // Plenty of recorders save audio as a plain MP4, so the first bytes cannot tell it from a video.
+  const mp4Audio = media?.format === 'mov' && kinds.includes('audio');
+  if (!media || !(kinds.includes(media.kind) || mp4Audio)) throw new Error(`Input "${name}" must be a supported ${kinds.join(' or ')} file`);
   const path = join(ctx.workDir, `in-${name}.${media.extension}`);
   writeFileSync(path, data);
   return ['-protocol_whitelist', 'file,pipe', '-f', media.format, '-i', path];

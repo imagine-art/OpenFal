@@ -51,3 +51,20 @@ test('explains config mistakes', () => {
   assert.throws(parse({ id: 'a', command: ['{input.p}'] }), /program name/);
   assert.throws(parse({ id: 'a', command: ['x', '{input.p}'] }), /undeclared input "p"/);
 });
+
+test('gives uploaded files the extension that matches their type', async (t) => {
+  const path = join(tempDir(t), 'c.json');
+  const script = 'console.log(require("path").extname(process.argv[1]))';
+  const model = { id: 'ext', inputs: { media: { type: 'file', required: true } }, command: [process.execPath, '-e', script, '{input.media}'] };
+  writeFileSync(path, JSON.stringify({ models: [model] }));
+  const app = await testApp(t, { modules: [commands], env: { OPENFAL_COMMANDS: path } });
+
+  const types = {
+    'video/quicktime': '.mov', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/x-wav': '.wav',
+    'image/gif': '.gif', 'image/avif': '.avif', 'image/svg+xml': '.svg', 'application/json': '.json',
+  };
+  for (const [type, extension] of Object.entries(types)) {
+    const media = `data:${type};base64,${Buffer.from('x').toString('base64')}`;
+    assert.deepEqual((await runModel(app, 'ext', { media })).output, { text: extension }, type);
+  }
+});

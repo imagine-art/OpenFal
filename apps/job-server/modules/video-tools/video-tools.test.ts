@@ -60,3 +60,21 @@ test('makes a clip, adds sound and saves a frame', { skip: missing }, async (t) 
   const refused = await runModel(app, 'video-frame', { video: playlist });
   assert.match(refused.error!, /supported video file/);
 });
+
+test('takes audio saved as a plain MP4, which many recorders write as .m4a', { skip: missing }, async (t) => {
+  const dir = tempDir(t);
+  const make = (name: string, args: string[]) => {
+    execFileSync('ffmpeg', ['-loglevel', 'error', ...args, join(dir, name)]);
+    return `data:application/octet-stream;base64,${readFileSync(join(dir, name)).toString('base64')}`;
+  };
+  const app = await testApp(t, { modules: [videoTools] });
+  const video = make('in.mp4', ['-f', 'lavfi', '-i', 'testsrc=size=64x64:duration=1', '-pix_fmt', 'yuv420p']);
+  const tone = ['-f', 'lavfi', '-i', 'sine=duration=1', '-c:a', 'aac', '-f', 'mp4'];
+  for (const audio of [make('plain.m4a', tone), make('parts.m4a', [...tone, '-movflags', '+frag_keyframe+empty_moov'])]) {
+    const job = await runModel(app, 'add-soundtrack', { video, audio });
+    assert.equal(job.status, 'succeeded', job.error);
+    const [, , folder, name] = job.output!.files![0]!.url.split('/');
+    const show = ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', app.files.path(folder!, name!)];
+    assert.deepEqual(execFileSync('ffprobe', show, { encoding: 'utf8' }).trim().split('\n'), ['video', 'audio']);
+  }
+});

@@ -43,6 +43,8 @@ export function parseConfig(text: string): Definition[] {
 const EXTENSIONS: Record<string, string> = {
   'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'video/mp4': '.mp4', 'video/webm': '.webm',
   'audio/wav': '.wav', 'audio/mpeg': '.mp3', 'text/plain': '.txt',
+  'image/gif': '.gif', 'image/avif': '.avif', 'image/svg+xml': '.svg', 'video/quicktime': '.mov',
+  'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/x-wav': '.wav', 'application/json': '.json',
 };
 
 function writeInput(ctx: RunContext, name: string, ref: string): string {
