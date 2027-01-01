@@ -1,6 +1,8 @@
 import { html, render, nothing } from 'lit-html'
 import { db, exportJSON, saveAsset } from '../console/store.js'
 import { workflowContract, bindRelease, releaseDefaults } from './release.js'
+import { compareVersions } from './version-diff.js'
+import { versionComparison } from './version-comparison.js'
 import { kinds } from './graph.js'
 import './versions.css'
 
@@ -32,6 +34,7 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
     remote = false,
     records = [],
     current,
+    comparison,
     busy = false,
     message = '',
     results,
@@ -74,7 +77,7 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
   }
   function scope(useApi) {
     return action(async () => {
-      current = results = null
+      current = results = comparison = null
       records = []
       remote = useApi
       if (remote && !runner.status) return
@@ -88,7 +91,7 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
     if (graph.nodes.some(node => kinds[node.type].provider === 'imagineart' && !node.model))
       throw Error('Select a model on each ImagineArt step before publishing.')
     const release = workflowContract(graph, registry)
-    results = null
+    results = comparison = null
     current = remote
       ? await runner.workflows('', { action: 'publish', name, graph })
       : await localSave(name, release)
@@ -158,7 +161,7 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
       return
     if (remote) await runner.workflows('', { action: 'revoke', ...address(current) })
     else await db.flowVersions.put({ ...address(current), created: current.created, withdrawn: true })
-    current = results = null
+    current = results = comparison = null
     await list()
     message = 'Version withdrawn.'
   }
@@ -203,7 +206,7 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
                     aria-label="Published versions"
                     @change=${action(async (e) => {
                       const row = records.find((r) => key(r) === e.target.value)
-                      current = results = null
+                      current = results = comparison = null
                       if (row) current = remote ? await runner.workflows(path(row)) : row
                     })}
                   >
@@ -220,6 +223,17 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
                             ${new Date(current.created).toLocaleString()}</small
                           >
                           ${remote ? html`<code>POST /workflows${path(current)}</code>` : nothing}
+                          ${versionComparison({current,records,comparison,choose:event=>{
+                            const revision = Number(event.target.value)
+                            return action(async ()=>{
+                            comparison = null
+                            if (!revision) return
+                            const row = records.find(record=>record.name===current.name && record.revision===revision)
+                            if (!row) return
+                            const original = remote ? await runner.workflows(path(row)) : row
+                            comparison = compareVersions(original,current)
+                            })()
+                          }, download:report=>exportJSON(report,current.name+'-comparison-v'+report.before.revision+'-v'+report.after.revision)})}
                           <form @submit=${action(invoke)}>
                             ${Object.entries(current.input.properties).map(
                               ([id, field], i) =>

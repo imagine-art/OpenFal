@@ -45,3 +45,9 @@ If any connected steps use paid providers, first review their endpoints and what
 The [shared contract](../web/src/workflows/release.js) and [scheduler](../web/src/workflows/execute.js) run in the browser and on the paired machine. [Zod](https://github.com/colinhacks/zod) validates runner messages, [Dexie](https://github.com/dexie/Dexie.js) stores browser versions and SQLite stores the local API versions. [Runner tests](../runtime/tests/workflow-api.test.mjs) exercise real local branch rendering, restart, revocation, adapter changes, stopping and guarded provider adapters. [Browser tests](../tests/workflow-versions.spec.js) operate the forms and download the rendered output. Remote provider replies in these checks are simulated. No paid jobs are needed.
 
 The [fal workflow guide](https://fal.ai/docs/documentation/model-apis/workflows) describes model chains and step events. OpenFal uses its own local versioned schema. The runner returns a collected event list. Live fal account deployment and streaming are separate features.
+
+## Compare releases before running them
+
+Open a published version and choose another published revision with the same name under **Compare published versions**. The comparison lists added/removed nodes, changed settings by field name, moved nodes, incoming ports, changes to input/output schemas, pinned modules and paid steps. A separate JSON report can be downloaded without exposing prompt text, asset references or input defaults. It never invokes a workflow or modifies either release. Stable step IDs identify the same step across revisions.
+
+Release changes are separated from canvas-only movements so harmless layout edits do not obscure operational changes.
