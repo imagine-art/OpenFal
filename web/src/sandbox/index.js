@@ -11,6 +11,7 @@ import { html, render, nothing } from 'lit-html'
 import { comparisonEngine, choicesFor, isPaid, modes, ratios, mediaUrl } from './engine.js'
 import { history, draftEdits, restoreEdits } from './history.js'
 import { saveAsset, usd, exportJSON } from '../console/store.js'
+import { ballots as votesStore, pairsFor } from './votes.js'
 import './sandbox.css'
 const modelName = (item) => (item.provider === 'fal' ? item.id : item.title)
 const readImage = (file) =>
@@ -29,11 +30,12 @@ export function mountSandbox(
     remember,
     defaults,
     store = history,
+    ballots = votesStore,
     engine = comparisonEngine({ runner, ...modules, cancelSubmitted: true }),
   },
 ) {
   root.innerHTML = `
-  <div class="sb-top"><h1>Sandbox</h1><label>Show Metadata <input id="meta" type="checkbox" checked></label></div>
+  <div class="sb-top"><h1>Sandbox</h1><button type="button" id="sb-ranking">Model ranking</button><label>Show Metadata <input id="meta" type="checkbox" checked></label></div>
   <div class="sb-notice"><span>Compare up to four models with one prompt, or pick Color and crop to edit a photo on this device.</span> <a href="#compute">Check GPU</a> <a href="#colab">Google Colab</a> <a href="#spending">Spending controls</a><button aria-label="Dismiss breakdown" type="button">×</button></div>
   <div class="sb-find" hidden>
     <input aria-label="Search comparisons" type="search" placeholder="Search prompts, models or requests">
@@ -706,6 +708,31 @@ export function mountSandbox(
       draw()
     }
   }
+  // Comparisons that already have votes.
+  let voted = new Set()
+  const countVotes = () => ballots.load()
+    .then((votes) => {
+      voted = new Set(votes.map((vote) => vote.round))
+      draw()
+    })
+    .catch(() => notice('Your votes could not be read. Allow browser storage and try again.'))
+  const openRanking = async () => {
+    const { showRanking } = await import('./blind.js')
+    await showRanking(root, { ballots, modes, changed: countVotes })
+  }
+  const unavailable = () => notice('Voting could not load. Check your connection and try again.')
+  $('#sb-ranking').onclick = () => openRanking().catch(unavailable)
+  async function vote(round) {
+    try {
+      const { voteBlind } = await import('./blind.js')
+      voteBlind(root, {
+        round, ballots, again: voted.has(round.id), saved: countVotes,
+        showRanking: () => openRanking().catch(unavailable),
+      })
+    } catch {
+      unavailable()
+    }
+  }
   function inspect(tile, round) {
     const dialog = document.createElement('dialog')
     dialog.className = 'sb-config'
@@ -842,7 +869,13 @@ export function mountSandbox(
                 }
               </div>
             </aside>
-            <div class="sb-grid">${tiles.map((r) => tileView(r, round))}</div>
+            <div>
+              ${!round.demo && pairsFor(round).length ? html`<div class="sb-actions sb-vote">
+                <button ?disabled=${busy} @click=${() => vote(round)}>${voted.has(round.id) ? 'Vote again' : 'Vote blind'}</button>
+                <small>Pick the better result without seeing model names.</small>
+              </div>` : nothing}
+              <div class="sb-grid">${tiles.map((r) => tileView(r, round))}</div>
+            </div>
           </section>`,
       )}`,
       $('#comparison'),
@@ -862,6 +895,7 @@ export function mountSandbox(
       draw()
     })
     .catch(() => notice('Browser history is unavailable.'))
+  void countVotes()
   draw()
   async function run(estimate = false) {
     if (busy || reading) return

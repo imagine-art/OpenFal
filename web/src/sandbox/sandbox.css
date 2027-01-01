@@ -812,3 +812,99 @@ main > #sandbox {
 #sandbox .folded .sb-quote {
   display: none;
 }
+#sandbox #sb-ranking {
+  margin: 0 0 0 auto;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+#sandbox .sb-vote {
+  margin-bottom: 10px;
+}
+#sandbox .sb-vote button {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+/* The page behind shows model names, so cover it completely. */
+#sandbox .sb-blind {
+  width: min(1100px, 96vw);
+  max-height: 94dvh;
+}
+#sandbox .sb-blind::backdrop {
+  background: #f4f4f4;
+}
+#sandbox .sb-blind :is(.sb-prompt, .sb-pairs) {
+  margin-block: 8px;
+}
+#sandbox .sb-blind .sb-prompt {
+  max-height: 4.2em;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+#sandbox .sb-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#sandbox .sb-pair figure {
+  margin: 0;
+}
+#sandbox .sb-pair :is(img, video) {
+  display: block;
+  height: 50dvh;
+  max-height: none;
+  background: #eee;
+  border-radius: 6px;
+}
+#sandbox .sb-pair figcaption {
+  text-align: center;
+  font-size: 12px;
+  color: #494949;
+  padding: 4px;
+}
+#sandbox .sb-blind .sb-actions {
+  justify-content: center;
+  margin-top: 8px;
+}
+#sandbox .sb-choices button {
+  flex: 1;
+  min-height: 42px;
+  margin: 0;
+}
+#sandbox .sb-scores {
+  overflow-x: auto;
+}
+#sandbox .sb-scores table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+#sandbox .sb-scores :is(th, td) {
+  padding: 8px 6px;
+  border-bottom: 1px solid #e0e0e4;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#sandbox .sb-scores th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#sandbox .sb-scores th small {
+  display: block;
+  font-weight: 400;
+  color: #555;
+}
+@media (max-width: 480px) {
+  #sandbox .sb-blind {
+    padding: 14px;
+  }
+  #sandbox .sb-pair {
+    gap: 6px;
+  }
+  #sandbox .sb-pair :is(img, video) {
+    height: 38dvh;
+  }
+}
+#sandbox .sb-blind:focus {
+  outline: none;
+}
