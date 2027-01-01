@@ -1,3 +1,4 @@
+import { writeDraft } from './hosted-writer.mjs'
 import { attachRealtime } from './control/streams.mjs'
 import { sdkGateway } from './sdk/gateway.mjs'
 import { localClient } from './local-client.mjs'
@@ -86,6 +87,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       result.imageConnection = imageConnection
     }
     if (providers.includes('imagineart')) result.imagineart = 1
+    if (deps.writing) result.writers = [deps.writing.provider]
     if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
     if (gpu.configured) result.lambda = { writable: gpu.writable }
     if (deps.desktop) {
@@ -306,6 +308,12 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (req.url === '/score') return reply(200, await selected.score.run(input, env))
       if (req.url === '/media') return reply(200, await selected.media.run(input, env))
+      if (req.url === '/agent' && input?.writer) {
+        if (!origin || origin !== deps.desktop?.origin?.()) return reply(403, { error: 'Open the local studio to use a writing key.' })
+        const stop = new AbortController()
+        res.once('close', () => stop.abort())
+        return reply(200, await writeDraft(input, deps.writing, stop.signal))
+      }
       if (req.url === '/agent') return reply(200, await selected.agent.run(input, env))
       if (req.url === '/estimate') {
         if (!env.FAL_KEY) throw Error('Configure FAL_KEY on the runner.')

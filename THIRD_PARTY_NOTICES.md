@@ -32,3 +32,5 @@ The portrait example comes from [Unsplash](https://images.unsplash.com/photo-153
 - [Desktop archives](runtime/portable.py) include the Node.js distribution license in `NODE-LICENSE.txt`, browser notices in `site/third-party-notices.txt` and package notices alongside installed dependencies.
 
 ComfyUI, optional model downloads and hosted services have separate terms. Review the [model sources](runtime/README.md) and the license for the specific weights you choose.
+
+The homepage video preview and poster in `web/public/front` come from ImagineArt’s OpenHiggsfield reel.

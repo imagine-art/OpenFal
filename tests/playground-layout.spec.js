@@ -49,6 +49,7 @@ for (const width of [1440, 390]) {
       await root.locator('#preview').click()
       if (id === 'comfyui') {
         await root.locator('#pg-choose').click()
+        await page.locator('[data-route="advanced"]').click()
         await expect(page.locator('#automaticChoice')).toBeVisible()
         await page.locator('#close').click()
       }

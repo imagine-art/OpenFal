@@ -126,6 +126,7 @@ test('3D image to GLB to interactive viewer, snapshot, rejected input and reset'
 
 test('setup starts with a model choice and keeps technical setup optional', async ({ page }) => {
   await page.goto('/#setup')
+  await page.locator('[data-route="advanced"]').click()
   await expect(page.locator('#automaticChoice')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('#token')).toBeHidden()
   await expect(page.locator('#getApp a')).toHaveAttribute(
@@ -366,6 +367,7 @@ test('Trellis submits a real photo only after approval and opens the returned GL
   await root.locator('[data-size]').selectOption('512')
   await root.locator('[data-object]').click()
   await expect(page.locator('body > dialog')).toBeVisible()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
   await page.locator('#token').fill('local-mesh-test-token')
   await page.locator('#pair button').click()
@@ -400,6 +402,7 @@ test('a paid transcript with missing times is kept and can be corrected before e
   })
   await page.goto('/#audio')
   await page.locator('#connect').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
   await page.locator('#token').fill('fixture')
   await page.locator('#pair button').click()

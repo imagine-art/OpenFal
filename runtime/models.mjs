@@ -1,18 +1,15 @@
 import { zImage } from './workflows/z-image.mjs';
 import { installPack, packBytes } from './pack-install.mjs';
 import { download } from './adapters/huggingface.mjs';
-import { homedir, totalmem, platform, arch } from 'node:os';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { statfs, stat, link, rm, open } from 'node:fs/promises';
+import { stat, link, rm, open } from 'node:fs/promises';
 import { randomUUID, createHash } from 'node:crypto';
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+export { hardware } from './adapters/hardware.mjs';
 
-const GiB = 2 ** 30;
-const exec = promisify(execFile);
 export const catalog = [
   {
     id: 'sdxl', name: 'sd_xl_base_1.0.safetensors', repo: 'stabilityai/stable-diffusion-xl-base-1.0',
@@ -39,23 +36,6 @@ export async function checkpointDir() {
     if (await stat(path).then(s => s.isDirectory(), () => false)) return path;
   }
   return null;
-}
-
-export async function hardware(devices, directory) {
-  const memoryGB = Math.round(totalmem() / GiB);
-  const diskGB = directory ? await statfs(directory).then(s => Math.floor(s.bavail * s.bsize / 1e9), () => null) : null;
-  const device = devices?.[0];
-  const unified = device ? device.type === 'mps' : platform() === 'darwin' && arch() === 'arm64';
-  let gpu = device?.type === 'mps' ? 'Apple Silicon (MPS, shared memory)' : device?.name || (unified ? 'Apple Silicon (shared memory)' : 'No GPU detected');
-  let vramGB = device && !unified && device.type !== 'cpu' ? (device.vram_total || 0) / GiB : 0;
-  if (!device && !unified) {
-    try {
-      const { stdout } = await exec('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'], { timeout: 2500 });
-      const [name, mib] = stdout.split('\n')[0].split(',');
-      if (Number(mib) > 0) { gpu = name; vramGB = Number(mib) / 1024; }
-    } catch { /* Unsupported driver. Let ComfyUI report its device when it starts. */ }
-  }
-  return { gpu, vramGB: Math.round(vramGB * 10) / 10, memoryGB, diskGB, unified };
 }
 
 // The old ranking is available only after a manual, restricted-model choice.

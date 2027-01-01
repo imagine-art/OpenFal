@@ -28,6 +28,7 @@ for (const width of [1440, 390]) {
       })
     })
     await page.goto('/#setup')
+    await page.locator('[data-route="advanced"]').click()
     await page.locator('#manual summary').click()
     await page.locator('#token').fill('temporary-test-pairing-token')
     await page.locator('#pair button').click()

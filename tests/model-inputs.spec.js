@@ -63,6 +63,7 @@ test('invalid JSON never submits and failed retries preserve a previous result',
   await form.getByLabel('Model input JSON').fill('{"prompt":"Lake","num_images":1}')
   await form.locator('#mode').selectOption('Form')
   await form.locator('.primary').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate(el => el.open))) await page.locator('#manual summary').click()
   await page.locator('#token').fill('local-test-session')
   await page.locator('#pair button').click()

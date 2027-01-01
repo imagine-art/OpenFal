@@ -76,7 +76,7 @@ const server = createServer((req, res) => {
 
 const ready = {
   '#home': '#home h1',
-  '#setup': '#modelChoices #automaticChoice[aria-pressed=true]',
+  '#setup': 'dialog[open] .ss-choice[data-route="api"]',
   '#setup/manual': '#modelChoices #manualChoice[aria-pressed=true]',
   '#audio': '.mf [data-export]',
   '#mesh': '.mf-board canvas.show',

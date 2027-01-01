@@ -13,6 +13,7 @@ async function pair(page, provider, respond, capabilities = {}) {
   })
   await page.goto('/#playground/' + provider)
   await page.locator('#run').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate(el => el.open))) await page.locator('#manual summary').click()
   await page.locator('#token').fill('test-pair')
   await page.locator('#pair button').click()

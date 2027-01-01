@@ -101,6 +101,7 @@ test('paid step requires consent, a downstream change does not resubmit it', asy
   })
   await page.goto('/#workflows')
   await page.locator('#connect').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open)))
     await page.locator('#manual summary').click()
   await page.locator('#token').fill('temporary-test-pairing-token')

@@ -5,6 +5,7 @@ import { localClient } from '../runtime/local-client.mjs'
 import { once } from 'node:events'
 const host = 'http://127.0.0.1:8789'
 async function pair(page) {
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open)))
     await page.locator('#manual summary').click()
   await page.locator('#token').fill('queue-test-pairing-only')

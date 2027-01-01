@@ -37,6 +37,7 @@ test('hosted chat recovers a lost send and a saved approval across reconnects', 
   const root = page.locator('.oc-agent')
   const open = async () => {
     await root.getByText('Set up provider key').click()
+    await page.locator('[data-route="advanced"]').click()
     if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
     await page.locator('#token').fill('test-connection')
     await page.locator('#pair button').click()

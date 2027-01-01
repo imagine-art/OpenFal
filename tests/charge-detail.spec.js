@@ -20,6 +20,7 @@ test('compare a quote to a reported charge and reopen the stored figure from usa
   })
   await page.goto('/#detail/' + encodeURIComponent(endpoint))
   await page.locator('#connect').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
   await page.locator('#token').fill('test-connection')
   await page.locator('#pair button').click()

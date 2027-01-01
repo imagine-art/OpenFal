@@ -231,6 +231,7 @@ test('recover a pending ID and request cancellation without submitting', async (
   await page.goto('/#requests/pending-local-id')
   await page.getByRole('dialog').getByText('Recover in Queue').click()
   await expect(page).toHaveURL(/#jobs$/)
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open)))
     await page.locator('#manual summary').click()
   await page.locator('#token').fill('request-history-fixture')

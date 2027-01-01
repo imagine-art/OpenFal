@@ -79,6 +79,7 @@ test('publish from the canvas, run an actual local endpoint, download and revoke
     await root.getByText('Versions', { exact: true }).click()
     await modal.getByText('Local API', { exact: true }).click()
     await modal.getByText('Connect this computer').click()
+    await page.locator('[data-route="advanced"]').click()
     if (!(await page.locator('#manual').evaluate((e) => e.open)))
       await page.locator('#manual summary').click()
     await page.locator('#token').fill('version-fixture')

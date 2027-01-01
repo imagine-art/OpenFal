@@ -79,6 +79,7 @@ test('creating, looking up and running a shared copy are separate confirmed acti
   const modal = page.getByRole('dialog', { name: 'Hosted workflows' })
   await page.locator('#workflows [data-hosted]').click()
   await modal.getByText('Connect a fal key').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate(el => el.open)))
     await page.locator('#manual summary').click()
   await page.locator('#token').fill('fixture')

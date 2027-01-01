@@ -80,6 +80,7 @@ test('model route passes a live endpoint to Sandbox, pairing opens the correct d
   await page.getByText('Open in Sandbox', { exact: true }).click()
   await expect(page.locator('#sb-price')).toBeVisible()
   await page.locator('#composer button').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open)))
     await page.locator('#manual summary').click()
   await page.locator('#token').fill('temporary-test-pairing-token')

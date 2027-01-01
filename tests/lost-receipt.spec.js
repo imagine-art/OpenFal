@@ -12,6 +12,7 @@ test('a missing paid receipt survives reload and is linked without another submi
   })
   const pair = async () => {
     await page.locator('#connect').click()
+    await page.locator('[data-route="advanced"]').click()
     if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
     await page.locator('#token').fill('lost-receipt-test')
     await page.locator('#pair button').click()

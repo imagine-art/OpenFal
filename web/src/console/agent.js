@@ -24,6 +24,7 @@ export async function agent(context) {
   let chat = project.chats.find((c) => c.id === project.active)
   let offset = 0, waiting = false, models = [], timer
   const selectedModel = () => chat.model || readyName(runner.status) || runner.status?.models?.[0] || ''
+  let online = ''
   const writer = () => models.includes(chat.writer) ? chat.writer : models[0]
   const persist = async () => {
     clearTimeout(timer)
@@ -73,7 +74,12 @@ export async function agent(context) {
   const refine = act(async () => {
     if (!runner.status) return runner.open()
     show()
-    if (!models.length) {
+    if (online) {
+      if (!confirm('Send your project preferences, recent prompts and draft to ' + online + ' for paid text refinement?')) return
+      const result = await runner.agent({ writer: online, approved: true, messages: refinement(project, chat) })
+      chat.plan = buildPlan({ ...chat, draft: result.text.trim().slice(0,1500) }, selectedModel())
+      note('Review the refined prompt below before making a picture.')
+    } else if (!models.length) {
       note('Looking for local writing models…')
       models = (await runner.agent({})).models
       if (!models.length) throw Error('Install a local chat model in Ollama, then connect again.')
@@ -299,10 +305,14 @@ export async function agent(context) {
                     @input=${(e) => edit('strength', e.target.valueAsNumber)}></label>
                   <button type="button" ?disabled=${busy} @click=${() => edit('reference', undefined)}>Remove reference</button>` : nothing}
               ` : nothing}
-              ${models.length ? html`<select aria-label="Ollama model" ?disabled=${busy} @change=${(e) => edit('writer', e.target.value)}>
+              <select aria-label="Writing provider" ?disabled=${busy} @change=${e=>{online=e.target.value;show()}}>
+                <option value="">Local · Ollama</option>
+                ${(runner.status?.writers ?? []).map(id=>html`<option .value=${id} ?selected=${online===id}>${id==='openai'?'OpenAI':'OpenRouter'} · paid</option>`)}
+              </select>
+              ${!online && models.length ? html`<select aria-label="Ollama model" ?disabled=${busy} @change=${(e) => edit('writer', e.target.value)}>
                 ${models.map((m) => html`<option ?selected=${m === writer()}>${m}</option>`)}
               </select>` : nothing}
-              <button type="button" ?disabled=${busy} @click=${refine}>${models.length ? 'Refine locally' : 'Connect Ollama'}</button>
+              <button type="button" ?disabled=${busy} @click=${refine}>${online ? 'Refine with API' : models.length ? 'Refine locally' : 'Connect Ollama'}</button>
               ${disabled ? html`<button type="button" class="oc-main" ?disabled=${busy} @click=${() => runner.open()}>Set up image model</button>`
                 : html`<button class="oc-main" ?disabled=${busy}>Plan image ↑</button>`}
             </div>

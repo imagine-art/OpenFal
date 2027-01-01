@@ -46,6 +46,7 @@ for (const width of [1440, 390]) {
     await expect(consoleView.locator('a[href="#platform/keys"]')).toBeVisible()
     await fits()
     await button('Connect this computer').click()
+    await page.locator('[data-route="advanced"]').click()
     if (!await page.locator('#manual').evaluate(el => el.open)) await page.locator('#manual summary').click()
     await page.locator('#token').fill('local-fixture')
     await page.locator('#pair button').click()

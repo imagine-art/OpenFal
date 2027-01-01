@@ -100,6 +100,7 @@ test('real local preview URL, reload in another tab, revoke, exact run lineage a
     })
     await page.goto('/#playground/browser')
     await page.locator('#connect').click()
+    await page.locator('[data-route="advanced"]').click()
     if (!(await page.locator('#manual').evaluate((e) => e.open)))
       await page.locator('#manual summary').click()
     await page.locator('#token').fill('preview-fixture')

@@ -68,17 +68,44 @@
       <section id="worlds" hidden></section>
       <section id="console" hidden></section>
       <section id="home" hidden>
-        <div class="collage" aria-hidden="true">
-          <span class="fal-image"></span><span class="fal-image"></span><span class="fal-image"></span><b></b><i></i><div class="fal-pointer"></div><canvas width="950" height="245"></canvas>
+        <div class="fal-intro">
+          <div class="welcome">
+            <span class="fal-license">Free &amp; open source</span>
+            <h1>Explore AI<br>models.</h1>
+            <p>Compare models, try a prompt and build workflows for images, video and speech.</p>
+            <div class="fal-launch">
+              <a href="#explore" class="button">Explore models ↗</a>
+              <button id="sfSetup" class="button" type="button" aria-haspopup="dialog">Set up AI</button>
+            </div>
+          </div>
+          <div class="collage">
+            <a href="#tools/ai-video-generator" class="fal-reel">
+              <video class="sf-scene" muted loop playsinline preload="none" aria-hidden="true" poster="./front/after-hours.avif"></video>
+              <span>Video generator ↗</span>
+            </a>
+            <i aria-hidden="true"></i><div class="fal-pointer" aria-hidden="true"></div>
+            <button type="button" class="fal-toggle" aria-label="Play preview">▶</button>
+          </div>
         </div>
-        <div class="welcome">
-          <div><i data-lucide="video"></i> <i data-lucide="volume-2"></i> <i data-lucide="image"></i></div>
-          <h1>Make a film<br />or a picture</h1>
-          <p>Use OpenFal to edit photos, make short films and turn text into speech. It is free and open source.</p>
-          <a href="#playground/browser/first" class="button">Make a postcard</a>
-          <a href="#tools" class="button">Choose a tool</a>
+        <div role="navigation" class="fal-demos" aria-label="Try a tool">
+          <a href="#sandbox">
+            <span class="fal-compare-preview" aria-hidden="true"><img alt=""><img alt=""></span>
+            Compare models
+          </a>
+          <a href="#tools/background-remover">
+            <span class="fal-cut" aria-hidden="true"><img alt="" src="./studio-art/headshot.avif"><img alt="" src="./example-cuts/headshot.png"></span>
+            Remove background
+          </a>
+          <a href="#workflows">
+            <span class="fal-nodes" aria-hidden="true"><img alt="" src="./studio-art/figurine.avif"><img alt="" src="./example-cuts/figurine.png"></span>
+            Build a workflow
+          </a>
+          <a href="#playground/browser/first">
+            <span class="fal-print" aria-hidden="true"><img alt=""></span>
+            Make a postcard
+          </a>
         </div>
-        <a class="button bottom" href="#worlds"><span aria-hidden="true"></span>Open panoramas</a>
+        <div class="fal-more"><a href="#worlds">View panoramas ↗</a><a href="#tools">All tools ↗</a></div>
       </section>
       <section id="workflows" hidden></section>
       <section id="playground">

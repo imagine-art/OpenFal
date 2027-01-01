@@ -184,6 +184,7 @@ test('video tools check installed weights before confirmation, post only local s
   const root = page.locator('.ft-local-video')
   await root.locator('summary').click()
   await root.getByText('Check ComfyUI files').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open)))
     await page.locator('#manual summary').click()
   await page.locator('#token').fill('temporary-test-pairing-token')

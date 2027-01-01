@@ -76,6 +76,7 @@ test('each selection has independent validated controls, used in price checks an
   await blocks.last().getByLabel('Raw').selectOption('false')
   await dialog.getByText('Apply settings').click()
   await root.locator('#sb-price').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open)))
     await page.locator('#manual summary').click()
   await page.locator('#token').fill('temporary-model-settings-token')

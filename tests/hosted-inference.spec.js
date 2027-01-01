@@ -17,6 +17,7 @@ test('model detail separates direct delivery from queue recovery and live logs',
   })
   await page.goto('/#detail/fal-ai%2Fflux%2Fschnell')
   await page.locator('#connect').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate(el => el.open))) await page.locator('#manual summary').click()
   await page.locator('#token').fill('test-session')
   await page.locator('#pair button').click()

@@ -1,3 +1,5 @@
+import { studioSetup } from './studio-setup.js'
+import { readyName } from './model-choice.js'
 import { realtime, streamFrames } from './console/live.js'
 import { setupChooser } from './chooser'
 const sessionInfo =
@@ -121,7 +123,16 @@ export function setupRunner(onStatus) {
       $('#pair button').disabled = $('#refresh').disabled = false
     }
   }
+  const simple = studioSetup({
+    name: 'OpenFal', dialog: $('body > dialog'), advanced: $('body > dialog .body'), status: () => status,
+    readyLocal: () => readyName(status),
+    use(id, video) {
+      $('body > dialog').close()
+      location.hash = id === 'imagineart' ? 'imagineart' : video ? 'tools/ai-video-generator' : 'playground/' + id
+    },
+  })
   function open(manual = false) {
+    simple(manual === true ? 'fal' : undefined)
     choice.select(manual === true)
     $('body > dialog').showModal()
     if (token) refresh()

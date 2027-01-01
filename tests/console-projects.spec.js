@@ -56,6 +56,7 @@ test('hosted plans disclose the fee and block submission until the owner approve
   await panel.getByText('Plan image ↑').click()
   await expect(panel).toContainText('Reference rate')
   await panel.getByText('Connect your fal key').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate(el => el.open))) await page.locator('#manual summary').click()
   await page.locator('#token').fill('agent-test')
   await page.locator('#pair button').click()

@@ -44,6 +44,7 @@ test('compare six individual requests, inspect a failure and recover it without 
   await root.getByLabel('Shared prompt').fill('Sunset from a canoe')
   await root.getByLabel('Runs per model').selectOption('2')
   await root.locator('#sb-price').click()
+  await page.locator('[data-route="advanced"]').click()
   if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
   await page.locator('#token').fill('sandbox-batch-test')
   await page.locator('#pair button').click()

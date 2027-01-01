@@ -778,7 +778,10 @@ const openWorkflow = mountWorkflows($('#workflows'), { runner, modules })
 const samples = examples
   .slice(1, 4)
   .map((prompt) => landscape({ ...params(), width: 540, height: 360, prompt }))
-mountLanding({ samples, connect: () => runner.open() })
+const comparisonSamples = Array.from({ length: 4 }, (_, i) =>
+  landscape({ prompt: examples[0], width: 640, height: 360, seed: 42 + i }),
+)
+mountLanding({ samples, comparisonSamples, connect: () => runner.open() })
 workspace = createConsole({
   runner,
   samples,
@@ -811,9 +814,6 @@ workspace = createConsole({
     form.requestSubmit()
   },
 })
-const comparisonSamples = Array.from({ length: 4 }, (_, i) =>
-  landscape({ prompt: examples[0], width: 640, height: 360, seed: 42 + i }),
-)
 sandbox = mountSandbox($('#sandbox'), {
   runner,
   modules,
@@ -825,20 +825,3 @@ sandbox = mountSandbox($('#sandbox'), {
   },
 })
 navigate()
-
-if (!location.hash) {
-  let firstVisit = true
-  try {
-    firstVisit = !sessionStorage.getItem('openfal:chosen')
-  } catch {
-    /* Private tabs */
-  }
-  if (firstVisit) {
-    runner.open()
-    try {
-      sessionStorage.setItem('openfal:chosen', '1')
-    } catch {
-      /* Private tabs */
-    }
-  }
-}

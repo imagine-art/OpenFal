@@ -4,6 +4,7 @@ import EmblaCarousel from 'embla-carousel'
 import snapshot from './catalog.json'
 import './landing.css'
 import './hero-art.css'
+import './feature-front.css'
 
 const repo = 'https://github.com/imagine-art/OpenFal'
 const docs = repo + '#quick-start'
@@ -20,7 +21,7 @@ const groups = [
   ['Editing', /^(image-to-image|video-to-video)$/],
   ['All models', /./],
 ]
-export function mountLanding({samples,connect,models=snapshot,carousel=EmblaCarousel}) {
+export function mountLanding({samples,comparisonSamples=samples,connect,models=snapshot,carousel=EmblaCarousel}) {
 const page = document.createElement('div')
 const selection = `Explore a selection of ${models.length} image, video, audio and 3D tools. The covers are illustrations.`
 page.className='fal-front'
@@ -77,7 +78,7 @@ page.innerHTML=`
   <section class="fal-inset fal-business">
     <h2>Your workspace</h2>
     <p>Find saved work, check a request or keep track of usage.</p>
-    <div class="fal-pair"><div>Explore<div class="fal-uses"><span>●　Saved media</span><span>●　Models</span><span>●　Usage</span></div></div><a href="#dashboard">Open dashboard ↗</a></div>
+    <div class="fal-compare-preview"><div>Explore<div class="fal-uses"><span>●　Saved media</span><span>●　Models</span><span>●　Usage</span></div></div><a href="#dashboard">Open dashboard ↗</a></div>
     <a href="#assets"><h3>Saved media</h3><span>Reopen a picture, edit it or download a copy.</span></a>
     <a href="#usage"><h3>Recent activity</h3><span>See which requests finished and how long they took.</span></a>
     <a href="#workflows"><h3>Reusable media workflows</h3><span>Connect steps on a canvas and save a workflow to use again.</span></a>
@@ -204,14 +205,32 @@ page.append(directoryFooter(models))
 const snippet=$('.fal-benefits pre')
 snippet.textContent=`curl http://127.0.0.1:8789/generate -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d '{ "provider": "comfyui", "model": "Z-Image Turbo", "prompt": "Morning haze above an alpine lake" }'`
 $('.fal-benefits button').onclick = e => copyText(e.currentTarget, snippet.textContent)
-let seed=47
-const random=()=> (seed=(1664525*seed+1013904223)>>>0)/4294967296
-const ctx = document.querySelector('#home canvas').getContext('2d')
-for (let i = 0; i < 185; i++) {
-  ctx.fillStyle = ['#acff00', '#fff', '#fff'][i % 3]
-  const w = i % 13 ? 10 : 27
-  ctx.fillRect(random() * 950, 245 - random() ** 3 * 195, w, w)
+document.querySelectorAll('#home .fal-compare-preview img').forEach((img, i) => {
+  img.src = comparisonSamples[i]
+})
+document.querySelector('#home .fal-print img').src = samples[0]
+const movie = document.querySelector('#home .sf-scene')
+const toggle = document.querySelector('#home .fal-toggle')
+document.querySelector('#sfSetup').addEventListener('click',connect,options)
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let playing = !reduced.matches
+const syncToggle = () => {
+  toggle.textContent = movie.paused ? '▶' : 'Ⅱ'
+  toggle.setAttribute('aria-label', movie.paused ? 'Play preview' : 'Pause preview')
 }
-
-return ()=>{events.abort();rail.destroy();page.remove()}
+const play = () => {
+  if (!playing || document.hidden || !document.body.classList.contains('home')) return movie.pause()
+  if (!movie.src) movie.src = './front/after-hours.mp4'
+  movie.muted = true
+  void movie.play().catch(syncToggle)
+}
+toggle.addEventListener('click', () => { playing = movie.paused; play() }, options)
+movie.addEventListener('playing', syncToggle, options)
+movie.addEventListener('pause', syncToggle, options)
+reduced.addEventListener('change', () => { playing = !reduced.matches; play() }, options)
+document.addEventListener('visibilitychange',play,options)
+const watch = new MutationObserver(play)
+watch.observe(document.body,{attributes:true,attributeFilter:['class']})
+play()
+return ()=>{events.abort();watch.disconnect();movie.pause();rail.destroy();page.remove()}
 }
