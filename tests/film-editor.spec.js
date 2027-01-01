@@ -86,7 +86,8 @@ test('caption film keeps media, undo history and preview across reload, then exp
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   const data = await exportFilm(page, editor, 6)
   expect([data.width, data.height]).toEqual([960, 960])
-  expect(data.duration).toBeLessThan(6.12)
+  // The narration is shorter than the film, so only the video sets this length.
+  expect(data.duration).toBeCloseTo(6, 2)
   const frames = await editor.locator('video').evaluate(async (v) => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 320

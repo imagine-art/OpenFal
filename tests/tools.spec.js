@@ -239,7 +239,7 @@ test('browser exports caption scenes as playable MP4 and WebM without uploads or
     await expect(clip.locator('a')).toHaveAttribute('download', 'openfal-clip.' + format)
     await expect
       .poll(() =>
-        clip.locator('video').evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)]),
+        clip.locator('video').evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration * 100) / 100]),
       )
       .toEqual(portrait ? [720, 1280, 2] : [1280, 720, 4])
     const pending = page.waitForEvent('download')

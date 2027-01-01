@@ -27,6 +27,14 @@ function encodeSamples(encoder, audio, offset, size) {
   }
 }
 
+// webm-muxer ends the clip where its last frame starts. When no sound reaches
+// the end, a three-second clip then reads as 2.96 s.
+function setLength(buffer, seconds) {
+  const head = new Uint8Array(buffer, 0, Math.min(1024, buffer.byteLength))
+  const at = head.findIndex((byte, i) => byte === 0x44 && head[i + 1] === 0x89 && head[i + 2] === 0x88)
+  if (at > 0) new DataView(buffer).setFloat64(at + 3, seconds * 1000)
+}
+
 export async function encodeFrames({ canvas, total, format, signal, progress, draw, audio }) {
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined')
     throw Error('Video encoding needs WebCodecs. Try a current version of Chrome.')
@@ -137,6 +145,7 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
     await Promise.all([video.flush(), sound?.flush()])
     check()
     muxer.finalize()
+    if (webm) setLength(target.buffer, total)
     return new Blob([target.buffer], { type: webm ? 'video/webm' : 'video/mp4' })
   } catch (e) {
     check()
